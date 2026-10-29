@@ -1,1 +1,63 @@
--- Os dados de exemplo (seed) entram na AS-2, com o modelo de dados.
+-- Dados de exemplo (AS-2): associação Estímulo e utilizadores de docs/produto/arquitetura-e-dados.md.
+-- SÓ PARA DESENVOLVIMENTO LOCAL. A password abaixo é fictícia e não pode ser usada fora daqui.
+-- Password de todos os utilizadores de exemplo: Exemplo-dev-2026
+-- Idempotente: pode correr várias vezes.
+
+-- Utilizadores no Supabase Auth.
+insert into auth.users (
+  instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+  raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
+  confirmation_token, recovery_token, email_change_token_new, email_change
+)
+select
+  '00000000-0000-0000-0000-000000000000', v.id, 'authenticated', 'authenticated', v.email,
+  extensions.crypt('Exemplo-dev-2026', extensions.gen_salt('bf')), now(),
+  '{"provider":"email","providers":["email"]}'::jsonb, jsonb_build_object('nome', v.nome), now(), now(),
+  '', '', '', ''
+from (values
+  ('11111111-1111-4111-8111-111111111101'::uuid, 'Inês Martins',  'ines.martins@exemplo.pt'),
+  ('11111111-1111-4111-8111-111111111102'::uuid, 'Tiago Lopes',   'tiago.lopes@exemplo.pt'),
+  ('11111111-1111-4111-8111-111111111103'::uuid, 'Ana Costa',     'ana.costa@exemplo.pt'),
+  ('11111111-1111-4111-8111-111111111104'::uuid, 'Rui Fernandes', 'rui.fernandes@exemplo.pt'),
+  ('11111111-1111-4111-8111-111111111105'::uuid, 'Marta Sousa',   'marta.sousa@exemplo.pt')
+) as v(id, nome, email)
+on conflict (id) do nothing;
+
+-- Identidades de email (necessárias para iniciar sessão com password).
+insert into auth.identities (id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at)
+select u.id, u.id,
+  jsonb_build_object('sub', u.id::text, 'email', u.email, 'email_verified', true),
+  'email', u.id::text, now(), now(), now()
+from auth.users u
+where u.id in (
+  '11111111-1111-4111-8111-111111111101', '11111111-1111-4111-8111-111111111102',
+  '11111111-1111-4111-8111-111111111103', '11111111-1111-4111-8111-111111111104',
+  '11111111-1111-4111-8111-111111111105')
+on conflict do nothing;
+
+-- Utilizadores da aplicação.
+insert into public.utilizador (id, nome, email)
+select u.id, u.raw_user_meta_data ->> 'nome', u.email
+from auth.users u
+where u.id in (
+  '11111111-1111-4111-8111-111111111101', '11111111-1111-4111-8111-111111111102',
+  '11111111-1111-4111-8111-111111111103', '11111111-1111-4111-8111-111111111104',
+  '11111111-1111-4111-8111-111111111105')
+on conflict (id) do nothing;
+
+-- Associação Estímulo: Premium, Sardoal, mandato de 15 mar 2025 a 15 mar 2027. NIF fictício.
+insert into public.associacao (id, nome, nif, concelho_id, plano_id, inicio_mandato, fim_mandato, estado)
+select '22222222-2222-4222-8222-222222222201', 'Estímulo', '501234560', c.id, p.id,
+       date '2025-03-15', date '2027-03-15', 'ativa'
+from public.concelho c, public.plano p
+where c.nome = 'Sardoal' and c.distrito = 'Santarém' and p.nome = 'Premium'
+on conflict (id) do nothing;
+
+-- Membros e perfis (matriz: acesso a finanças por defeito para Presidente, VP e Tesoureira).
+insert into public.membro (utilizador_id, associacao_id, perfis, cargo, admin_conta, acesso_financas) values
+  ('11111111-1111-4111-8111-111111111101', '22222222-2222-4222-8222-222222222201', '{direcao}',     'Presidente',         true,  true),
+  ('11111111-1111-4111-8111-111111111102', '22222222-2222-4222-8222-222222222201', '{direcao}',     'Vice-Presidente',    false, true),
+  ('11111111-1111-4111-8111-111111111103', '22222222-2222-4222-8222-222222222201', '{direcao}',     'Tesoureira',         false, true),
+  ('11111111-1111-4111-8111-111111111104', '22222222-2222-4222-8222-222222222201', '{mesa_ag}',     'Presidente da Mesa', false, false),
+  ('11111111-1111-4111-8111-111111111105', '22222222-2222-4222-8222-222222222201', '{colaborador}', 'Colaboradora',       false, false)
+on conflict (utilizador_id, associacao_id) do nothing;
