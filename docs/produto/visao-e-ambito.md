@@ -1,0 +1,41 @@
+# Visão e âmbito
+
+## O produto
+- **Nome:** AssocIA. **Slogan:** "Menos papelada, mais associação!"
+- **O que é:** plataforma web (SaaS) para associações juvenis, desportivas, culturais e recreativas, geridas por voluntários. Junta num só sítio a burocracia (prazos, licenças de eventos, RCBE, IPDJ, mandatos), a gestão de sócios e a leitura de documentos com IA.
+- **Problema:** voluntários sem formação administrativa. Um evento com música obriga a tratar com câmara, IGAC, SPA, PassMúsica e seguradora, cada uma com o seu prazo. Um prazo falhado custa um apoio (até 1.500 € no apoio pontual do IPDJ), uma coima ou o cancelamento do evento. Quando a direção muda, o conhecimento perde-se.
+- **Diferenciação:** junta sócios e burocracia; a IA lê os documentos da própria associação; cada regra tem fonte e data; quando não há certeza, diz a quem perguntar; as câmaras mantêm as regras do concelho.
+- **Piloto:** concelho do Sardoal. Associação: Estímulo – Associação de Jovens do Sardoal.
+
+## Planos e negócio
+| Plano | Preço | Perfis | Contas pessoais |
+|---|---|---|---|
+| Normal | 200 €/ano | Direção | até 3 |
+| Premium | 300 €/ano | Direção, Mesa da AG e Colaborador | ilimitadas |
+
+- SaaS por subscrição anual, com 1.º mês grátis nos dois planos. Não é freemium.
+- Conta municipal gratuita. As quotas dos sócios não têm faturas.
+- Pagamentos reais ficam fora do MVP. Stripe fica em modo de teste.
+
+## MVP demonstrável (11 dez 2026)
+**Dentro:** registo com escolha de plano e pagamento Stripe em modo de teste; os 3 perfis com permissões; documentos lidos pela IA que geram o calendário; checklist de licenças por evento; sócios, quotas e convocatórias; RCBE, IPDJ e mandato; alertas por email; página de regras da câmara, por categoria; área de administrador AssocIA.
+
+**Fora:** pagamentos reais; concelhos além do Sardoal; tesouraria (aparece como "em breve"); assistente de perguntas (aparece como "em breve"); sócios menores (stand-by); passagem de testemunho; pagamento de quotas por MB Way e Multibanco.
+
+**Por confirmar:** o âmbito põe convocatórias, RCBE/IPDJ, câmara e administração no MVP, mas o cronograma técnico põe-nas em fev–mai de 2027. A ordem decide-se no `/planear-sprint`. Não mexer no âmbito sem perguntar.
+
+## Modelo de produto
+Este modelo prevalece sobre os mockups. Os mockups mostram um plano único de 300 €/ano e uma equipa com áreas da direção. O João decidiu manter este modelo. Rever os mockups faz parte da Entrega 1, não do desenvolvimento.
+
+## Prazos
+| Data | Marco |
+|---|---|
+| 8 nov 2026 | Entrega 1 (20%): secções 1 e 2 e cronograma |
+| 11 dez 2026 | MVP demonstrável |
+| 14 dez 2026 | Entrega 2 (40%): secções 3 e 4, vídeo pitch, website |
+| jan 2027 | Apresentação final (30%), 1.ª fase de exames. Data a confirmar (18 jan nos cronogramas) |
+| fev–mai 2027 | Stripe, convocatórias, burocracias, câmara, administração, telemóvel e testes finais |
+| 31 mai 2027 | MVP 1.0 completo |
+
+## Histórico de decisões
+- 2026-10-29: mantido o modelo de dois planos e três perfis; mockups por rever.
