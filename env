@@ -1,0 +1,29 @@
+# ============================================================
+# AssocIA: variáveis de ambiente (ficheiro LOCAL, nunca vai para o GitHub)
+# Preenche só os valores à frente do "=". Não metas aspas nem espaços.
+# ============================================================
+
+# --- Supabase: Project URL e chaves -----------------------------------------
+# Onde: supabase.com → o teu projeto → Project Settings → API
+# Procura "Project URL" (algo como https://abcdxyz.supabase.co)
+VITE_SUPABASE_URL=https://wngygwuejdlmjnthdxof.supabase.co/rest/v1/
+SUPABASE_URL=https://wngygwuejdlmjnthdxof.supabase.co/rest/v1/
+
+# Onde: mesma página (API) → "Project API keys" → "anon" / "public"
+# Chave pública, usada pelo frontend. Começa por eyJ...
+VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InduZ3lnd3VlamRsbWpudGhkeG9mIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTMzMDAxNTUsImV4cCI6MjEwODg3NjE1NX0.Hi_g906ObfJeiHaxja55vAyz592rOhKNWQ-5c0vfs_M
+
+# Onde: mesma página (API) → "Project API keys" → "service_role"
+# SECRETA: dá acesso total à base de dados. Só o servidor usa esta chave.
+# Clica em "Reveal" para a ver. Nunca a pôr com prefixo VITE_.
+SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InduZ3lnd3VlamRsbWpudGhkeG9mIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MzMwMDE1NSwiZXhwIjoyMTA4ODc2MTU1fQ.rrioaeeu-bTAjxY8_o48QtosQ80vzwFl78gF4Jqf2PE
+
+# --- Supabase: base de dados (migrations) -----------------------------------
+# Onde: Project Settings → Database → password que definiste ao criar o projeto.
+# Se não a tens, podes redefini-la nessa mesma página ("Reset database password").
+SUPABASE_DB_PASSWORD=#AssocIA05#
+
+# --- Para mais tarde (não preencher agora) ----------------------------------
+# GEMINI_API_KEY=        Google AI Studio (aistudio.google.com) → Get API key
+# STRIPE_SECRET_KEY=     Stripe Dashboard → modo de TESTE → Developers → API keys
+# EMAIL_API_KEY=         Resend (resend.com) ou Brevo, conforme escolheres
