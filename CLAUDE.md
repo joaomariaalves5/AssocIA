@@ -27,12 +27,12 @@ Ler só o que a tarefa precisa:
 - `docs/produto/arquitetura-e-dados.md`: arquitetura, modelo de dados, segurança, dados de exemplo
 - `docs/produto/ecras.md`: os 38 ecrãs, os menus por perfil e a ligação aos mockups
 - `docs/produto/fluxos.md`: passos de cada caso de uso, de ecrã em ecrã
-- `docs/mockups/`: PNG dos ecrãs (referência visual)
+- `docs/mockups/`: PNG dos ecrãs (referência visual). `docs/mockups/_fonte-html/` tem o HTML e o script que os gera
 - `docs/arquitetura/`: diagrama da arquitetura
 - `docs/sprints/`: user stories por sprint. `docs/sprints/estado.md`: estado atual
 - `docs/_fonte/`: contexto original. Não ler no dia a dia; só quando houver conflito ou uma dúvida que os docs de produto não resolvem
 
-Os mockups em `docs/mockups/` (e no Figma) são referência visual, não especificação. Se um mockup contradizer `docs/produto/`, vale `docs/produto/`.
+Os mockups em `docs/mockups/` foram refeitos a 29 out 2026 para seguirem `docs/produto/` (os do Figma são anteriores e estão desatualizados). São referência visual, não especificação. Se um mockup contradizer `docs/produto/`, vale `docs/produto/`.
 
 ## Regras de trabalho
 - Só se implementa a história do sprint ativo. Não avançar para fases seguintes nem refazer o que já existe sem perguntar antes.

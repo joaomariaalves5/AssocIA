@@ -59,7 +59,7 @@ Cada fluxo indica os ecrãs pela numeração de `ecras.md` (por exemplo, B7 é "
 3. O pagamento é de teste (Stripe em modo de teste). O primeiro mês é grátis nos dois planos.
 4. Entra no Painel da Direção (B1).
 
-**Nota:** os mockups mostram 3 passos e um plano único. Este fluxo segue o modelo de `visao-e-ambito.md`.
+**Nota:** os mockups originais mostravam 3 passos e um plano único. Este fluxo segue o modelo de `visao-e-ambito.md`. O estado de cada mockup está em `ecras.md`.
 
 ## Fluxo 6: pedido de conta municipal
 

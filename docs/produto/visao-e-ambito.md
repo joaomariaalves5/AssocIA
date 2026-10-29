@@ -25,7 +25,7 @@
 **Decidido (29 out 2026, no `/planear-sprint 1`):** até 11 dez entram a base (registo com mês grátis, os 3 perfis com permissões), as 3 funcionalidades principais (calendário com IA, checklist de licenças, sócios e quotas) e os alertas por email. Ficam para fev–mai 2027: pagamento Stripe em modo de teste, convocatórias, RCBE/IPDJ e mandato, página da câmara, área de administração e versão para telemóvel. Não mexer no âmbito sem perguntar.
 
 ## Modelo de produto
-Este modelo prevalece sobre os mockups. Os mockups mostram um plano único de 300 €/ano e uma equipa com áreas da direção. O João decidiu manter este modelo. Rever os mockups faz parte da Entrega 1, não do desenvolvimento.
+Este modelo prevalece sobre os mockups. Os mockups originais mostravam um plano único de 300 €/ano e uma equipa com áreas da direção. O João decidiu manter este modelo e os mockups foram refeitos para o seguir (ver `ecras.md` e `docs/entregas/verificacao-mockups.md`).
 
 ## Prazos
 | Data | Marco |
@@ -39,4 +39,6 @@ Este modelo prevalece sobre os mockups. Os mockups mostram um plano único de 30
 
 ## Histórico de decisões
 - 2026-10-29: mantido o modelo de dois planos e três perfis; mockups por rever.
+- 2026-10-29: mockups verificados contra a especificação (9 a manter, 23 a refazer, 6 a criar, 4 a mais). A especificação prevalece sobre os mockups.
+- 2026-10-29: os 38 ecrãs foram refeitos em HTML com o logótipo oficial, o mesmo tipo de letra e a mesma paleta, e exportados para PNG (`docs/mockups/`, fonte em `docs/mockups/_fonte-html/`). Dois planos, três perfis, registo em 4 passos e sem sócios menores. Os PNG antigos que sobram devem ser apagados.
 - 2026-10-29: âmbito até 11 dez fechado no planeamento do sprint 1 (ver "MVP demonstrável"). Sprints de 2 semanas. Detalhe em `docs/sprints/sprint-1.md`.
