@@ -1,0 +1,1 @@
+-- Os dados de exemplo (seed) entram na AS-2, com o modelo de dados.

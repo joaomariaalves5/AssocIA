@@ -22,7 +22,7 @@
 
 **Fora:** pagamentos reais; concelhos além do Sardoal; tesouraria (aparece como "em breve"); assistente de perguntas (aparece como "em breve"); sócios menores (stand-by); passagem de testemunho; pagamento de quotas por MB Way e Multibanco.
 
-**Por confirmar:** o âmbito põe convocatórias, RCBE/IPDJ, câmara e administração no MVP, mas o cronograma técnico põe-nas em fev–mai de 2027. A ordem decide-se no `/planear-sprint`. Não mexer no âmbito sem perguntar.
+**Decidido (29 out 2026, no `/planear-sprint 1`):** até 11 dez entram a base (registo com mês grátis, os 3 perfis com permissões), as 3 funcionalidades principais (calendário com IA, checklist de licenças, sócios e quotas) e os alertas por email. Ficam para fev–mai 2027: pagamento Stripe em modo de teste, convocatórias, RCBE/IPDJ e mandato, página da câmara, área de administração e versão para telemóvel. Não mexer no âmbito sem perguntar.
 
 ## Modelo de produto
 Este modelo prevalece sobre os mockups. Os mockups mostram um plano único de 300 €/ano e uma equipa com áreas da direção. O João decidiu manter este modelo. Rever os mockups faz parte da Entrega 1, não do desenvolvimento.
@@ -39,3 +39,4 @@ Este modelo prevalece sobre os mockups. Os mockups mostram um plano único de 30
 
 ## Histórico de decisões
 - 2026-10-29: mantido o modelo de dois planos e três perfis; mockups por rever.
+- 2026-10-29: âmbito até 11 dez fechado no planeamento do sprint 1 (ver "MVP demonstrável"). Sprints de 2 semanas. Detalhe em `docs/sprints/sprint-1.md`.

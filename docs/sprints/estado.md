@@ -3,13 +3,19 @@
 Atualizado: 2026-10-29
 
 ## Sprint atual
-Ainda não planeado. Próximo passo: `/planear-sprint 1`.
+Sprint 1 (29 out a 11 nov 2026): base da plataforma. Detalhe em `docs/sprints/sprint-1.md`.
+Próximo passo: `/desenvolver AS-2`.
 
-Sugestão para o sprint 1 (a confirmar no planeamento): projeto no Supabase e repositório, modelo de dados, autenticação, registo e perfis. Depois, o fluxo do caso de uso 1 (organizar a festa no mercado municipal).
+Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcionalidades principais e os alertas. Stripe, convocatórias, burocracias, câmara, administração e telemóvel ficam para fev–mai 2027.
 
 ## Histórias
 | ID | História | Sprint | Estado |
 |---|---|---|---|
-| — | Ainda sem histórias | — | — |
+| AS-1 | Estrutura do projeto | 1 | Feito |
+| AS-2 | Modelo de dados base e isolamento por associação | 1 | Por fazer |
+| AS-3 | Criar conta, entrar e recuperar password | 1 | Por fazer |
+| AS-4 | Registar a associação (sem pagamento) | 1 | Por fazer |
+| AS-5 | Permissões por perfil e navegação | 1 | Por fazer |
+| AS-6 | Convidar utilizadores com perfis (opcional) | 1 | Por fazer |
 
 Atualizado pelo `escriba` em cada `/concluir`.
