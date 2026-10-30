@@ -1,6 +1,12 @@
 import { supabase } from './supabase.js';
 import { SERVICO_INDISPONIVEL } from './auth/mensagens.js';
 
+// Associação ativa: enviada em `X-Associacao-Id` nos pedidos às rotas da associação.
+let associacaoAtiva = null;
+export function definirAssociacaoAtiva(id) {
+  associacaoAtiva = id ?? null;
+}
+
 export class NaoAutorizado extends Error {
   constructor() {
     super('Sessão terminada.');
@@ -33,6 +39,9 @@ export async function apiFetch(caminho, opcoes = {}) {
     } catch {
       // sem token o servidor responde 401 e tratamos aí
     }
+  }
+  if (associacaoAtiva && caminho !== '/api/eu' && !cabecalhos.has('X-Associacao-Id')) {
+    cabecalhos.set('X-Associacao-Id', associacaoAtiva);
   }
   let resposta;
   try {

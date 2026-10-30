@@ -149,9 +149,9 @@ LOGO = 'assets/logo-completo.png'
 MARK = 'assets/logo-marca.png'
 
 DIRECAO_MENU = [('grid','painel'),('cal','calendario'),('doc','documentos'),('ticket','eventos'),('users','socios'),
-                ('wallet','tesouraria'),('clip','burocracias'),('ucheck','utilizadores'),('chat','assistente'),('sliders','definicoes')]
-MESA_MENU = [('grid','painel'),('cal','calendario'),('doc','documentos'),('home','ag'),('users','socios'),('clip','burocracias'),('sliders','definicoes')]
-COLAB_MENU = [('grid','painel'),('cal','calendario'),('ticket','eventos'),('users','socios'),('sliders','definicoes')]
+                ('wallet','tesouraria'),('clip','burocracias'),('chat','assistente'),('ucheck','utilizadores'),('sliders','definicoes')]
+MESA_MENU = [('grid','painel'),('cal','calendario'),('doc','documentos'),('home','ag'),('users','socios'),('clip','burocracias')]
+COLAB_MENU = [('grid','painel'),('cal','calendario'),('ticket','eventos'),('users','socios')]
 ADMIN_MENU = [('grid','painel'),('users','contas'),('map','concelhos'),('clip','regras'),('shield','base')]
 CAMARA_MENU = [('grid','painel'),('book','regras')]
 
