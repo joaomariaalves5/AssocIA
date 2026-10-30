@@ -1,4 +1,5 @@
 import express from 'express';
+import { exigirSessao } from './auth.js';
 
 export function criarApp({ supabase } = {}) {
   const app = express();
@@ -22,6 +23,26 @@ export function criarApp({ supabase } = {}) {
         estado: 'erro',
         mensagem: 'Não foi possível ligar à base de dados. Tente novamente mais tarde.',
       });
+    }
+  });
+
+  // Tudo o que vier a seguir em /api exige sessão (protegido por defeito).
+  app.use('/api', exigirSessao(supabase));
+
+  app.get('/api/eu', async (req, res, next) => {
+    try {
+      const { id, email, metadados } = req.utilizador;
+      const { data, error } = await supabase
+        .from('utilizador')
+        .select('nome')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) throw error;
+      const nomeMeta = typeof metadados.nome === 'string' ? metadados.nome.trim() : '';
+      const nome = data?.nome || nomeMeta || String(email ?? '').split('@')[0];
+      return res.json({ id, email, nome });
+    } catch (e) {
+      return next(e);
     }
   });
 

@@ -28,6 +28,21 @@ file_size_limit = "50MiB"
 [auth]
 enabled = true
 site_url = "http://localhost:5173"
-additional_redirect_urls = ["http://localhost:5173"]
+additional_redirect_urls = ["http://localhost:5173", "http://localhost:5173/entrar", "http://localhost:5173/nova-password"]
 jwt_expiry = 3600
 enable_signup = true
+minimum_password_length = 10
+
+[auth.email]
+# Sem confirmação de email para criar conta; os emails de recuperação vão para o Inbucket (http://localhost:54324).
+enable_signup = true
+enable_confirmations = false
+
+# Modelo do email de recuperação de password (só vale no Supabase local).
+# No projeto alojado (remoto), colar o mesmo HTML no painel do Supabase
+# (Authentication, Email Templates, Reset Password) e definir o assunto.
+# No painel também é preciso configurar as URLs de produção (Site URL e Redirect URLs,
+# incluindo /nova-password).
+[auth.email.template.recovery]
+subject = "Recupere a sua password da AssocIA"
+content_path = "./supabase/templates/recuperar.html"

@@ -70,7 +70,7 @@ O código-fonte dos mockups (HTML e um script que os exporta para PNG) está em 
 | A5 Configuração: equipa | A5-configuracao-equipa.png | Convite por perfil; pode ficar para depois |
 | A6 Configuração: pagamento | A6-configuracao-pagamento.png | Variante: A6-configuracao-pagamento-sucesso.png. Fica para fev–mai 2027 |
 | A7 Entrar | A7-entrar.png |  |
-| A8 Recuperar password | A8-recuperar-password.png | Variante: A8-recuperar-password-enviado.png |
+| A8 Recuperar password | A8-recuperar-password.png | Variantes: A8-recuperar-password-enviado.png e A8-definir-nova-password.png (ecrã aberto pelo link do email) |
 | A9 Aceitar convite | A9-aceitar-convite.png |  |
 | A10 Pedido de conta municipal | A10-pedido-conta-municipal.png | Variante: A10-pedido-conta-municipal-enviado.png |
 | B1 Painel da Direção | B1-painel-direcao.png |  |
@@ -102,4 +102,4 @@ O código-fonte dos mockups (HTML e um script que os exporta para PNG) está em 
 | D4 Regras de concelhos sem conta | D4-regras-sem-conta.png |  |
 | D5 Base verificada nacional | D5-base-nacional.png |  |
 
-Resumo: os 38 ecrãs têm mockup. Mais 5 variantes de estado. Os menus mostram "Tesouraria" e "Assistente" com a etiqueta "breve", e a Mesa da AG e o Colaborador têm menus reduzidos (ver "Menus por perfil").
+Resumo: os 38 ecrãs têm mockup. Mais 6 variantes de estado. Os menus mostram "Tesouraria" e "Assistente" com a etiqueta "breve", e a Mesa da AG e o Colaborador têm menus reduzidos (ver "Menus por perfil").

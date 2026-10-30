@@ -27,8 +27,8 @@ describe('GET /api/saude', () => {
     expect(res.status).toBe(503);
   });
 
-  it('devolve 404 em português para rotas inexistentes', async () => {
-    const res = await request(criarApp({ supabase: null })).get('/api/xpto');
+  it('devolve 404 em português para rotas fora de /api', async () => {
+    const res = await request(criarApp({ supabase: null })).get('/xpto');
     expect(res.status).toBe(404);
     expect(res.body.mensagem).toBe('Recurso não encontrado.');
   });

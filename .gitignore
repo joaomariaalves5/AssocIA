@@ -6,3 +6,7 @@ dist/
 .claude/settings.local.json
 .DS_Store
 /env
+
+# Ficheiros gerados pela CLI do Supabase
+supabase/.branches/
+supabase/.temp/

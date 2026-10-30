@@ -11,17 +11,25 @@ def entrar():
 <div style="text-align:right;color:var(--g);font-weight:600;font-size:13px;margin:-6px 0 18px">Esqueceu-se da password?</div><div class="btn lg">Entrar</div>
 <div class="mut sm" style="text-align:center;margin:16px 0">Ainda não tem conta? <b style="color:var(--g);font-weight:600">Criar conta</b></div>
 <div class="note gy">{ic("info")}Foi convidado para uma associação? Use o link do email de convite.</div>'''
-    return split('<h1>Menos papelada, mais <em>associação!</em></h1>', ['1 mês grátis, sem compromisso', 'Cada pessoa com o perfil certo', 'Dados guardados na União Europeia, de acordo com o RGPD'], corpo)
+    return split('<h1>Menos papelada, mais <em>associação!</em></h1>', ['Prazos, licenças e sócios num só sítio', 'Cada pessoa com o perfil certo', 'A IA propõe, a pessoa decide'], corpo)
 PAGES['A7-entrar'] = entrar()
 
 def recuperar(enviado=False):
     if enviado:
-        corpo = f'''<span style="width:72px;height:72px;border-radius:36px;background:var(--gl);display:flex;align-items:center;justify-content:center;color:var(--g);margin-bottom:20px">{ic("mail","l")}</span><h2>Link enviado</h2><p class="mut" style="margin-bottom:22px;line-height:1.55">Se existir uma conta com o email <b style="color:var(--ink);font-weight:600">ines.martins@exemplo.pt</b>, enviámos-lhe um link para definir uma nova password. O link expira em 1 hora.</p><div class="btn lg sec" style="margin-bottom:18px">Reenviar link</div><div class="row" style="color:var(--g);font-weight:600;font-size:14px">{ic("chl","s")}Voltar a entrar</div>'''
+        corpo = f'''<span style="width:72px;height:72px;border-radius:36px;background:var(--gl);display:flex;align-items:center;justify-content:center;color:var(--g);margin-bottom:20px">{ic("mail","l")}</span><h2>Link enviado</h2><p class="mut" style="margin-bottom:22px;line-height:1.55">Se existir uma conta com o email <b style="color:var(--ink);font-weight:600">ines.martins@exemplo.pt</b>, enviámos-lhe um link para definir uma nova password. O link tem validade limitada.</p><div class="btn lg sec" style="margin-bottom:18px">Reenviar link</div><div class="row" style="color:var(--g);font-weight:600;font-size:14px">{ic("chl","s")}Voltar a entrar</div>'''
     else:
         corpo = f'''<h2>Recuperar password</h2><p class="mut" style="margin-bottom:22px;line-height:1.55">Indique o email da sua conta. Enviamos um link para definir uma nova password.</p><div class="field"><label>Email</label><div class="inp"><span class="row" style="gap:10px">{ic("mail","s")}ines.martins@exemplo.pt</span></div></div><div class="btn lg">Enviar link</div><div class="row" style="color:var(--g);font-weight:600;font-size:14px;margin-top:18px">{ic("chl","s")}Voltar a entrar</div>'''
-    return split('<h1>Menos papelada, mais <em>associação!</em></h1>', ['1 mês grátis, sem compromisso', 'Cada pessoa com o perfil certo', 'Dados guardados na União Europeia, de acordo com o RGPD'], corpo)
+    return split('<h1>Menos papelada, mais <em>associação!</em></h1>', ['Prazos, licenças e sócios num só sítio', 'Cada pessoa com o perfil certo', 'A IA propõe, a pessoa decide'], corpo)
 PAGES['A8-recuperar-password'] = recuperar()
 PAGES['A8-recuperar-password-enviado'] = recuperar(True)
+
+def nova_password():
+    corpo = f'''<h2>Definir nova password</h2><p class="mut" style="margin-bottom:22px;line-height:1.55">Escolha uma password nova para a sua conta. Depois de guardar, entra automaticamente.</p>
+<div class="field"><label>Nova password</label><div class="inp"><span class="row" style="gap:10px">{ic("lock","s")}••••••••••••</span></div><div class="hint">Pelo menos 10 caracteres</div></div>
+<div class="field"><label>Confirmar nova password</label><div class="inp"><span class="row" style="gap:10px">{ic("lock","s")}••••••••••••</span></div></div>
+<div class="btn lg" style="margin-top:6px">Guardar nova password</div>'''
+    return split('<h1>Menos papelada, mais <em>associação!</em></h1>', ['Prazos, licenças e sócios num só sítio', 'Cada pessoa com o perfil certo', 'A IA propõe, a pessoa decide'], corpo)
+PAGES['A8-definir-nova-password'] = nova_password()
 
 def municipal(enviado=False):
     if enviado:

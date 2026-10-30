@@ -4,6 +4,8 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // As variáveis VITE_* ficam no .env da raiz, partilhado com o servidor.
+  envDir: '..',
   server: {
     port: 5173,
     proxy: {
