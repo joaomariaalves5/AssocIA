@@ -10,10 +10,12 @@ export class NaoAutorizado extends Error {
 
 // Falha que não termina a sessão (503, 429, rede...). A mensagem é para mostrar.
 export class ErroApi extends Error {
-  constructor(mensagem, status = 0) {
+  constructor(mensagem, status = 0, corpo = {}) {
     super(mensagem || SERVICO_INDISPONIVEL);
     this.name = 'ErroApi';
     this.status = status;
+    // Corpo do erro do servidor (por exemplo `campos` e `codigo`).
+    this.corpo = corpo;
   }
 }
 
@@ -51,7 +53,7 @@ export async function apiFetch(caminho, opcoes = {}) {
   }
   if (!resposta.ok) {
     const dados = await resposta.json().catch(() => ({}));
-    throw new ErroApi(dados?.mensagem, resposta.status);
+    throw new ErroApi(dados?.mensagem, resposta.status, dados ?? {});
   }
   return resposta;
 }

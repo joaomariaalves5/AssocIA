@@ -1,5 +1,6 @@
 import express from 'express';
 import { exigirSessao } from './auth.js';
+import { associacoesDoUtilizador, criarRotasAssociacoes } from './associacoes.js';
 
 export function criarApp({ supabase } = {}) {
   const app = express();
@@ -40,19 +41,26 @@ export function criarApp({ supabase } = {}) {
       if (error) throw error;
       const nomeMeta = typeof metadados.nome === 'string' ? metadados.nome.trim() : '';
       const nome = data?.nome || nomeMeta || String(email ?? '').split('@')[0];
-      return res.json({ id, email, nome });
+      const associacoes = await associacoesDoUtilizador(supabase, id);
+      return res.json({ id, email, nome, associacoes });
     } catch (e) {
       return next(e);
     }
   });
+
+  app.use('/api', criarRotasAssociacoes(supabase));
 
   app.use((_req, res) => {
     res.status(404).json({ estado: 'erro', mensagem: 'Recurso não encontrado.' });
   });
 
   // eslint-disable-next-line no-unused-vars
-  app.use((_err, _req, res, _next) => {
-    res.status(500).json({ estado: 'erro', mensagem: 'Ocorreu um erro inesperado. Tente novamente.' });
+  app.use((err, _req, res, _next) => {
+    // JSON mal formado ou corpo demasiado grande (body-parser).
+    if (err?.type === 'entity.parse.failed' || err?.type === 'entity.too.large') {
+      return res.status(400).json({ estado: 'erro', mensagem: 'Pedido inválido.' });
+    }
+    return res.status(500).json({ estado: 'erro', mensagem: 'Ocorreu um erro inesperado. Tente novamente.' });
   });
 
   return app;

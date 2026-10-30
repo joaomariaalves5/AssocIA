@@ -3,8 +3,8 @@ from lib import *
 
 PAGES = {}
 
-def steps(ativo, feitos=()):
-    nomes = ['Associação', 'Plano', 'Equipa', 'Pagamento']
+def steps(ativo, feitos=(), total=3):
+    nomes = ['Associação', 'Plano', 'Equipa', 'Pagamento'][:total]
     out = ''
     for i, n in enumerate(nomes, 1):
         if i in feitos:
@@ -16,12 +16,12 @@ def steps(ativo, feitos=()):
         else:
             c = f'<span style="width:28px;height:28px;border-radius:14px;border:1.5px solid #CFCCC3;color:var(--mut2);display:flex;align-items:center;justify-content:center;font-size:13px">{i}</span>'
             col = 'var(--mut2)'
-        w = '<span style="width:36px;height:1.5px;background:#CFCCC3"></span>' if i < 4 else ''
+        w = '<span style="width:36px;height:1.5px;background:#CFCCC3"></span>' if i < total else ''
         out += f'<div class="row" style="gap:10px;color:{col};font-weight:{600 if i==ativo else 500};font-size:14px">{c}{n}</div>{w}'
     return f'<div class="row" style="gap:14px">{out}</div>'
 
-def wiz(ativo, feitos, body, largura=760, extra=''):
-    return f'''<div style="position:absolute;left:0;right:0;top:0;height:136px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 40px 0 50px"><img src="{LOGO}" style="width:158px">{steps(ativo, feitos)}</div>
+def wiz(ativo, feitos, body, largura=760, extra='', total=3):
+    return f'''<div style="position:absolute;left:0;right:0;top:0;height:136px;background:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 40px 0 50px"><img src="{LOGO}" style="width:158px">{steps(ativo, feitos, total)}</div>
 <div style="padding-top:176px;width:{largura}px;margin:0 auto">{body}</div>{extra}'''
 
 WIZ_CSS = '.app{padding:0;min-height:900px}h1.w{font-size:32px;font-weight:700;letter-spacing:-.5px;margin-bottom:8px}.sw{color:var(--mut);margin-bottom:26px}'
@@ -92,46 +92,34 @@ PAGES['A2-criar-conta-estado-camara'] = a2(True)
 # ---------- A3 associação ----------
 def a3():
     corpo = f'''<h1 class="w">Fale-nos da sua associação</h1><div class="sw">Com estes dados, a AssocIA prepara o calendário de obrigações e as regras do seu concelho</div>
-<div class="card" style="padding:28px 28px 12px"><div class="g2" style="grid-template-columns:2fr 1fr"><div class="field"><label>Nome da associação</label><div class="inp">Associação de Jovens do Sardoal</div></div><div class="field"><label>NIF (NIPC)</label><div class="inp">516 000 001</div></div></div>
-<div class="field"><label>Concelho da sede</label><div class="inp">Sardoal{ic("chd","s")}</div>
-<div style="border:1px solid #E3E0D8;border-radius:16px;padding:8px;margin-top:8px"><div class="row between" style="background:var(--gl);padding:10px 12px;border-radius:10px;color:var(--g2);font-weight:600;font-size:14px">Sardoal{ic("check","s")}</div><div class="row between" style="padding:10px 12px;font-size:14px">Abrantes<span class="pill cream">em preparação</span></div><div class="row between" style="padding:10px 12px;font-size:14px">Outro concelho<span class="pill gray">lista de espera</span></div></div></div>
-<div class="note gr" style="margin-bottom:18px">{ic("shield")}O Sardoal tem as regras de licenciamento publicadas pela própria câmara</div>
+<div class="card" style="padding:28px 28px 12px"><div class="g2" style="grid-template-columns:2fr 1fr"><div class="field"><label>Nome da associação</label><div class="inp">Associação de Jovens do Sardoal</div></div><div class="field"><label>NIF (NIPC)</label><div class="inp">501 234 560</div></div></div>
+<div class="field"><label>Concelho da sede</label><div class="inp">Sardoal{ic("chd","s")}</div></div>
 <div class="hl" style="margin:8px 0 18px"></div><div style="font-weight:600;font-size:16px;margin-bottom:12px">Mandato da direção atual</div>
 <div class="g3"><div class="field"><label>Início do mandato</label><div class="inp"><span class="row" style="gap:10px">{ic("cal","s")}15/03/2025</span></div></div><div class="field"><label>Duração do mandato</label><div class="inp">2 anos{ic("chd","s")}</div></div><div class="field"><label>Fim do mandato</label><div class="inp dis" style="background:#EAE8E2;border-color:#EAE8E2;font-weight:600">15 mar 2027</div></div></div></div>
-<div class="row between" style="margin-top:22px"><span class="mut sm">Pode alterar estes dados depois, nas definições</span><span class="btn lg">Continuar</span></div>'''
+<div class="row" style="margin-top:22px;justify-content:flex-end"><span class="btn lg">Continuar</span></div>'''
     return page(wiz(1, (), corpo), extra_css=WIZ_CSS, pad_left=False)
 PAGES['A3-configuracao-associacao'] = a3()
 
 # ---------- A4 plano ----------
 def a4():
-    def plano(nome, preco, sub, itens, dest=False):
+    def plano(nome, preco, itens, sel=False):
         li = ''.join(f'<div class="row" style="gap:10px;margin-bottom:11px;font-size:14px">{ic("check","s")}{i}</div>' for i in itens)
-        b = 'border:2px solid var(--g)' if dest else 'border:2px solid transparent'
-        tag = '<span class="pill dark" style="position:absolute;top:-12px;left:26px">Recomendado</span>' if dest else ''
-        sel = f'<span class="chk on r" style="position:absolute;top:24px;right:24px">{ic("check","s")}</span>' if dest else '<span class="chk r" style="position:absolute;top:24px;right:24px"></span>'
-        return f'<div class="card" style="position:relative;{b};padding:28px 28px 24px">{tag}{sel}<div style="color:var(--g);font-weight:700;font-size:18px">{nome}</div><div style="font-size:44px;font-weight:700;margin:6px 0 2px;letter-spacing:-1px">{preco} <span class="mut" style="font-size:15px;font-weight:500;letter-spacing:0">por ano</span></div><div class="mut sm" style="margin-bottom:20px">{sub}</div>{li}</div>'
-    corpo = f'''<h1 class="w">Escolha o plano da sua associação</h1><div class="sw">O primeiro mês é grátis nos dois planos. Pode mudar de plano mais tarde.</div>
-<div class="g2" style="gap:24px;margin-top:8px">{plano("Normal","200 €","Para associações pequenas",["Perfil Direção","Até 3 contas pessoais","Calendário de obrigações com IA","Checklists de licenças por evento","Sócios, quotas e convocatórias"])}{plano("Premium","300 €","Para equipas com mais gente",["Os 3 perfis: Direção, Mesa da AG e Colaborador","Contas ilimitadas","Tudo o que o plano Normal inclui","Colaboradores para as tarefas dos eventos"],True)}</div>
-<div class="row between" style="margin-top:28px"><span class="mut sm">Sem compromisso · cancele quando quiser</span><div class="row"><span class="btn sec lg">Voltar</span><span class="btn lg">Continuar</span></div></div>'''
+        b = 'border:2px solid var(--g)' if sel else 'border:2px solid transparent'
+        radio = f'<span class="chk on r" style="position:absolute;top:24px;right:24px">{ic("check","s")}</span>' if sel else '<span class="chk r" style="position:absolute;top:24px;right:24px"></span>'
+        return f'<div class="card" style="position:relative;{b};padding:28px 28px 24px">{radio}<div style="color:var(--g);font-weight:700;font-size:18px">{nome}</div><div style="font-size:44px;font-weight:700;margin:6px 0 20px;letter-spacing:-1px">{preco} <span class="mut" style="font-size:15px;font-weight:500;letter-spacing:0">por ano</span></div>{li}</div>'
+    corpo = f'''<h1 class="w">Escolha o plano da sua associação</h1><div class="sw">O período experimental começa hoje.</div>
+<div class="g2" style="gap:24px;margin-top:8px">{plano("Normal","200,00 €",["Perfil Direção","Até 3 contas pessoais"])}{plano("Premium","300,00 €",["Perfis: Direção, Mesa da AG e Colaborador","Contas ilimitadas"],True)}</div>
+<div class="row" style="margin-top:28px;justify-content:flex-end"><span class="btn sec lg">Voltar</span><span class="btn lg">Continuar</span></div>'''
     return page(wiz(2, (1,), corpo, 900), extra_css=WIZ_CSS, pad_left=False)
 PAGES['A4-configuracao-plano'] = a4()
 
 # ---------- A5 equipa ----------
 def a5():
-    def pessoa(ini, cls, nome, mail, perfis, estado, estcls, adm=''):
-        todos = ['Direção', 'Mesa da AG', 'Colaborador']
-        ch = ''.join(f'<span class="chip {"on" if p in perfis else ""}" style="height:34px;padding:0 16px;font-size:13px">{p}</span>' for p in todos)
-        return f'<div class="card" style="padding:18px 22px;margin-bottom:14px"><div class="row between" style="margin-bottom:12px"><div class="row"><span class="av {cls}" style="width:44px;height:44px;font-size:14px">{ini}</span><div><div style="font-weight:600">{nome} {adm}</div><div class="mut xs">{mail}</div></div></div><span class="pill {estcls}">{estado}</span></div><div class="chips">{ch}</div></div>'
-    corpo = f'''<h1 class="w">Quem vai usar a AssocIA consigo?</h1><div class="sw">Cada pessoa tem a sua conta e um ou mais perfis. O plano Premium permite contas ilimitadas.</div>
-{pessoa("IM","","Inês Martins (você)","ines.martins@exemplo.pt",["Direção"],"Conta criada","", '<span class="pill gray" style="margin-left:6px">Administradora da conta</span>')}
-{pessoa("TL","d","Tiago Lopes","tiago.lopes@exemplo.pt",["Direção"],"Convite por enviar","cream")}
-{pessoa("AC","l","Ana Costa","ana.costa@exemplo.pt",["Direção"],"Convite por enviar","cream")}
-{pessoa("RF","c","Rui Fernandes","rui.fernandes@exemplo.pt",["Mesa da AG"],"Convite por enviar","cream")}
-{pessoa("MS","y","Marta Sousa","marta.sousa@exemplo.pt",["Colaborador"],"Convite por enviar","cream")}
-<div style="border:1.5px dashed #BDBAB0;border-radius:22px;padding:18px 22px;margin-bottom:12px"><div style="font-weight:600;margin-bottom:12px">Convidar outra pessoa</div><div class="row"><div class="inp" style="flex:1"><span class="row" style="gap:10px;color:var(--mut2)">{ic("mail","s")}email@exemplo.pt</span></div><div class="inp" style="width:200px">Perfil{ic("chd","s")}</div><span class="btn gr">Adicionar</span></div></div>
-<div class="note gy" style="margin-bottom:22px">{ic("info")}O acesso a finanças fica ligado por defeito para Presidente, Vice-Presidente e Tesoureiro.</div>
-<div class="row between"><span style="color:var(--g);font-weight:600;text-decoration:underline">Convidar mais tarde</span><div class="row"><span class="btn sec lg">Voltar</span><span class="btn lg">Enviar convites e continuar</span></div></div>'''
-    return page(wiz(3, (1, 2), corpo, 880), extra_css=WIZ_CSS, pad_left=False)
+    corpo = f'''<h1 class="w">Quem vai usar a AssocIA consigo?</h1><div class="sw">Os convites por email chegam em breve. Por agora, a conta fica só consigo e pode convidar a equipa mais tarde.</div>
+<div class="card" style="padding:22px 26px;margin-bottom:22px"><div class="row between" style="margin-bottom:14px"><div class="row"><span class="av" style="width:44px;height:44px;font-size:14px">IM</span><div><div style="font-weight:600">Inês Martins (você)</div><div class="mut xs">ines.martins@exemplo.pt</div></div></div><span class="pill gray">Administrador da conta</span></div><div class="chips"><span class="chip on" style="height:34px;padding:0 16px;font-size:13px">Direção</span></div></div>
+<div class="note gy" style="margin-bottom:26px">{ic("info")}Os perfis Mesa da AG e Colaborador, quando o plano os permite, atribuem-se ao convidar a equipa.</div>
+<div class="row" style="justify-content:flex-end"><span class="btn sec lg">Voltar</span><span class="btn lg">Convidar mais tarde e concluir</span></div>'''
+    return page(wiz(3, (1, 2), corpo, 760), extra_css=WIZ_CSS, pad_left=False)
 PAGES['A5-configuracao-equipa'] = a5()
 
 # ---------- A6 pagamento ----------
@@ -140,7 +128,7 @@ def a6():
 <h1 class="w" style="margin-bottom:22px">Pagamento da anualidade</h1>
 <div style="display:grid;grid-template-columns:400px 1fr;gap:24px;align-items:start"><div class="card"><h2>Plano Premium</h2><div class="row between" style="margin:10px 0"><span class="mut">Anualidade AssocIA Premium</span><b style="font-weight:600">300,00 €</b></div><div class="row between"><span class="mut">Período experimental</span><b style="font-weight:600">1 mês grátis</b></div><div class="hl"></div><div class="row between"><b style="font-weight:600">A pagar hoje</b><span style="font-size:26px;font-weight:700">0,00 €</span></div><p class="mut sm" style="margin-top:12px">A primeira cobrança de 300,00 € é feita a 28 de outubro de 2026. Pode cancelar antes dessa data, sem qualquer custo.</p><div style="color:var(--g);font-weight:600;font-size:14px;margin-top:14px">Mudar de plano</div></div>
 <div class="card" style="padding:28px"><h2>Método de pagamento</h2><div class="field"><label>Número do cartão</label><div class="inp"><span class="row" style="gap:10px">{ic("card","s")}4242 4242 4242 4242</span></div></div><div class="g2"><div class="field"><label>Validade</label><div class="inp">12 / 28</div></div><div class="field"><label>CVC</label><div class="inp">123</div></div></div><div class="field"><label>Nome no cartão</label><div class="inp">Inês Martins</div></div><div class="btn lg" style="width:100%">Começar o mês grátis</div><div class="row xs mut" style="margin-top:14px;gap:8px">{ic("lock","s")}Pagamento processado pela Stripe. A AssocIA não guarda os dados do cartão.</div><span class="pill" style="margin-top:12px">MB Way e Multibanco: brevemente</span></div></div>'''
-    return page(wiz(4, (1, 2, 3), corpo, 960), extra_css=WIZ_CSS, pad_left=False)
+    return page(wiz(4, (1, 2, 3), corpo, 960, total=4), extra_css=WIZ_CSS, pad_left=False)
 PAGES['A6-configuracao-pagamento'] = a6()
 
 def a6s():

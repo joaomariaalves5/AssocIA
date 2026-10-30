@@ -182,7 +182,7 @@ export default function CriarConta() {
               {aSubmeter ? 'A criar conta…' : 'Criar conta e continuar'}
             </BotaoPrimario>
             <p className="text-center text-xs text-cinza">
-              A seguir: associação, plano, equipa e pagamento
+              A seguir: associação, plano e equipa
             </p>
           </>
         )}
