@@ -273,8 +273,8 @@ function PassoEquipa({ eu, aSubmeter, erroGeral, aoConcluir, aoVoltar }) {
       <div className="mt-4">
         <Nota>
           Os perfis Mesa da AG e Colaborador, quando o plano os permite, atribuem-se ao convidar a equipa.
-          Os convites por email chegam em breve. Por agora, a conta fica só consigo e pode convidar a
-          equipa mais tarde.
+          Convida a equipa por email depois de concluir, em Utilizadores e perfis. Por agora, a conta
+          fica só consigo.
         </Nota>
       </div>
       <div className="mt-6 space-y-4">

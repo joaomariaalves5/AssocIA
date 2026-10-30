@@ -74,7 +74,7 @@ O código-fonte dos mockups (HTML e um script que os exporta para PNG) está em 
 | A2 Criar conta | A2-criar-conta.png | Variante: A2-criar-conta-estado-camara.png |
 | A3 Configuração: associação | A3-configuracao-associacao.png | Nome, NIF, concelho (lista da base de dados), início, duração e fim do mandato |
 | A4 Configuração: plano | A4-configuracao-plano.png | Cartões só com dados da base de dados (preço, perfis e contas) |
-| A5 Configuração: equipa | A5-configuracao-equipa.png | Só "Convidar mais tarde e concluir" até à AS-6 (convites por email) |
+| A5 Configuração: equipa | A5-configuracao-equipa.png | Só "Convidar mais tarde e concluir" (convites por email em Utilizadores e perfis, B14) |
 | A6 Configuração: pagamento | A6-configuracao-pagamento.png | Variante: A6-configuracao-pagamento-sucesso.png. Fica para fev–mai 2027 |
 | A7 Entrar | A7-entrar.png |  |
 | A8 Recuperar password | A8-recuperar-password.png | Variantes: A8-recuperar-password-enviado.png e A8-definir-nova-password.png (ecrã aberto pelo link do email) |

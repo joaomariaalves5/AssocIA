@@ -83,3 +83,16 @@ export function exigirPerfil(...perfis) {
     return next();
   };
 }
+
+/**
+ * Exige administrador da conta com perfil Direção (a montar depois de exigirMembro).
+ * Gerir utilizadores e perfis é só dele.
+ */
+export function exigirAdminConta(req, res, next) {
+  if (!req.membro?.admin_conta || !req.membro.perfis.includes('direcao')) {
+    return res
+      .status(403)
+      .json({ estado: 'erro', mensagem: 'Não tem permissão para esta ação.', codigo: 'sem_permissao' });
+  }
+  return next();
+}

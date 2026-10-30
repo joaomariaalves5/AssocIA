@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabase.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { lerDestino } from '../auth/destino.js';
 import {
   SERVICO_INDISPONIVEL,
   TAMANHO_MINIMO_PASSWORD,
@@ -52,7 +53,8 @@ export default function CriarConta() {
   const { disponivel } = useAuth();
   const [tipo, setTipo] = useState('associacao');
   const [nome, setNome] = useState('');
-  const [email, setEmail] = useState('');
+  const [parametros] = useSearchParams();
+  const [email, setEmail] = useState(parametros.get('email') ?? '');
   const [password, setPassword] = useState('');
   const [aceita, setAceita] = useState(false);
   const [erros, setErros] = useState({});
@@ -82,7 +84,7 @@ export default function CriarConta() {
         options: { data: { nome: nome.trim(), aceitou_termos_em: new Date().toISOString() } },
       });
       if (error) setErroGeral(mensagemDeErro(error));
-      else navegar('/', { replace: true });
+      else navegar(lerDestino() || '/', { replace: true });
     } catch (erro) {
       setErroGeral(mensagemDeErro(erro));
     } finally {

@@ -241,7 +241,7 @@ describe('passo Equipa e conclusão', () => {
     expect(screen.getByText('Direção')).toBeInTheDocument();
     expect(screen.getByText('Administrador da conta')).toBeInTheDocument();
     expect(screen.getByText('IM')).toBeInTheDocument();
-    expect(screen.getByText(/Os convites por email chegam em breve/)).toBeInTheDocument();
+    expect(screen.getByText(/Convida a equipa por email depois de concluir/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Voltar' }));
     expect(screen.getByRole('heading', { name: 'Escolha o plano da sua associação' })).toHaveFocus();
   });

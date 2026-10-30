@@ -1,9 +1,15 @@
 import express from 'express';
 import { exigirSessao } from './auth.js';
 import { criarRotasPainel } from './painel.js';
+import { criarRotasConvites, criarRotasConvitesPublicas } from './convites.js';
+import { criarEnviadorResend } from './email.js';
 import { associacoesDoUtilizador, criarRotasAssociacoes } from './associacoes.js';
 
-export function criarApp({ supabase } = {}) {
+export function criarApp({
+  supabase,
+  enviarEmail = criarEnviadorResend(),
+  urlCliente = () => process.env.URL_CLIENTE,
+} = {}) {
   const app = express();
   app.use(express.json());
 
@@ -28,6 +34,9 @@ export function criarApp({ supabase } = {}) {
     }
   });
 
+  // Consulta pública de um convite pelo token (ecrã A9, antes de entrar ou criar conta).
+  app.use('/api', criarRotasConvitesPublicas(supabase));
+
   // Tudo o que vier a seguir em /api exige sessão (protegido por defeito).
   app.use('/api', exigirSessao(supabase));
 
@@ -51,6 +60,7 @@ export function criarApp({ supabase } = {}) {
 
   app.use('/api', criarRotasAssociacoes(supabase));
   app.use('/api', criarRotasPainel(supabase));
+  app.use('/api', criarRotasConvites(supabase, { enviarEmail, urlCliente }));
 
   app.use((_req, res) => {
     res.status(404).json({ estado: 'erro', mensagem: 'Recurso não encontrado.' });
