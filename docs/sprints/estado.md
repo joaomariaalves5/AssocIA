@@ -4,7 +4,7 @@ Atualizado: 2026-10-30
 
 ## Sprint atual
 Sprint 1 (29 out a 11 nov 2026): base da plataforma. Detalhe em `docs/sprints/sprint-1.md`.
-Próximo passo: `/desenvolver AS-4`.
+Próximo passo: `/desenvolver AS-5`.
 
 Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcionalidades principais e os alertas. Stripe, convocatórias, burocracias, câmara, administração e telemóvel ficam para fev–mai 2027.
 
@@ -14,7 +14,7 @@ Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcional
 | AS-1 | Estrutura do projeto | 1 | Feito |
 | AS-2 | Modelo de dados base e isolamento por associação | 1 | Feito |
 | AS-3 | Criar conta, entrar e recuperar password | 1 | Feito |
-| AS-4 | Registar a associação (sem pagamento) | 1 | Por fazer |
+| AS-4 | Registar a associação (sem pagamento) | 1 | Feito |
 | AS-5 | Permissões por perfil e navegação | 1 | Por fazer |
 | AS-6 | Convidar utilizadores com perfis (opcional) | 1 | Por fazer |
 

@@ -22,7 +22,16 @@ function respostaJson(corpo, ok = true, status = 200) {
   return { ok, status, json: async () => corpo };
 }
 
-function simularFetch({ eu = respostaJson({ id: 'u1', email: 'ines.martins@exemplo.pt', nome: 'Inês Martins' }) } = {}) {
+const ASSOCIACAO_FICTICIA = { id: 'a1', nome: 'Associação de Jovens do Sardoal', estado: 'experimental' };
+
+function simularFetch({
+  eu = respostaJson({
+    id: 'u1',
+    email: 'ines.martins@exemplo.pt',
+    nome: 'Inês Martins',
+    associacoes: [ASSOCIACAO_FICTICIA],
+  }),
+} = {}) {
   const fetchMock = vi.fn(async (url) => {
     if (url === '/api/saude') return respostaJson({ estado: 'ok' });
     if (url === '/api/eu') return eu;

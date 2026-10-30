@@ -35,11 +35,51 @@ export function Campo({ etiqueta, erro, dica, ...props }) {
   );
 }
 
+export function Selecao({ etiqueta, erro, children, ...props }) {
+  const id = useId();
+  const idErro = `${id}-erro`;
+  return (
+    <div>
+      <label htmlFor={id} className="mb-2 block text-sm font-semibold">
+        {etiqueta}
+      </label>
+      <select
+        id={id}
+        aria-invalid={erro ? 'true' : undefined}
+        aria-describedby={erro ? idErro : undefined}
+        className={`h-12 w-full rounded-full border bg-white px-5 text-base ${
+          erro ? 'border-perigo' : 'border-black/15'
+        } ${FOCO}`}
+        {...props}
+      >
+        {children}
+      </select>
+      {erro && (
+        <p id={idErro} role="alert" className="mt-1.5 text-sm text-perigo">
+          {erro}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export function BotaoPrimario({ children, ...props }) {
   return (
     <button
       type="submit"
       className={`h-13 w-full rounded-full bg-texto font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`}
+      {...props}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function BotaoSecundario({ children, ...props }) {
+  return (
+    <button
+      type="button"
+      className={`h-13 rounded-full border border-black/15 bg-white px-8 font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`}
       {...props}
     >
       {children}

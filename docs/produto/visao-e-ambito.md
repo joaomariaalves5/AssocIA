@@ -41,4 +41,5 @@ Este modelo prevalece sobre os mockups. Os mockups originais mostravam um plano 
 - 2026-10-29: mantido o modelo de dois planos e três perfis; mockups por rever.
 - 2026-10-29: mockups verificados contra a especificação (9 a manter, 23 a refazer, 6 a criar, 4 a mais). A especificação prevalece sobre os mockups.
 - 2026-10-29: os 38 ecrãs foram refeitos em HTML com o logótipo oficial, o mesmo tipo de letra e a mesma paleta, e exportados para PNG (`docs/mockups/`, fonte em `docs/mockups/_fonte-html/`). Dois planos, três perfis, registo em 4 passos e sem sócios menores. Os PNG antigos que sobram devem ser apagados.
+- 2026-10-30: o registo da associação tem 3 passos (associação, plano, equipa) até haver pagamento com Stripe (fev–mai 2027). O passo equipa só permite "convidar mais tarde" até à AS-6. Uma associação por utilizador no MVP.
 - 2026-10-29: âmbito até 11 dez fechado no planeamento do sprint 1 (ver "MVP demonstrável"). Sprints de 2 semanas. Detalhe em `docs/sprints/sprint-1.md`.

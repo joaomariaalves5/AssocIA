@@ -1,6 +1,6 @@
 # Ecrãs previstos (38 para o relatório)
 
-A numeração é a da especificação. A tabela no fim liga cada ecrã ao mockup correspondente, em `docs/mockups/`. Os mockups foram refeitos a 29 out 2026 para seguirem esta especificação (dois planos, três perfis, registo em 4 passos, sem sócios menores). Onde um mockup divergir, vale esta especificação. A ligação ecrã a mockup está na tabela no fim.
+A numeração é a da especificação. A tabela no fim liga cada ecrã ao mockup correspondente, em `docs/mockups/`. Os mockups foram refeitos a 29 out 2026 para seguirem esta especificação (dois planos, três perfis, registo em 3 passos até haver pagamento, sem sócios menores). Onde um mockup divergir, vale esta especificação. A ligação ecrã a mockup está na tabela no fim.
 
 ## A · Acesso e registo (10)
 1. Página inicial
@@ -8,7 +8,7 @@ A numeração é a da especificação. A tabela no fim liga cada ecrã ao mockup
 3. Configuração em 4 passos: associação
 4. Configuração em 4 passos: plano
 5. Configuração em 4 passos: equipa
-6. Configuração em 4 passos: pagamento
+6. Configuração em 4 passos: pagamento (o 4.º passo só entra em fev–mai 2027; até lá o registo tem 3 passos)
 7. Entrar
 8. Recuperar password
 9. Aceitar convite
@@ -65,9 +65,9 @@ O código-fonte dos mockups (HTML e um script que os exporta para PNG) está em 
 |---|---|---|
 | A1 Página inicial | A1-pagina-inicial.png |  |
 | A2 Criar conta | A2-criar-conta.png | Variante: A2-criar-conta-estado-camara.png |
-| A3 Configuração: associação | A3-configuracao-associacao.png |  |
-| A4 Configuração: plano | A4-configuracao-plano.png |  |
-| A5 Configuração: equipa | A5-configuracao-equipa.png | Convite por perfil; pode ficar para depois |
+| A3 Configuração: associação | A3-configuracao-associacao.png | Nome, NIF, concelho (lista da base de dados), início, duração e fim do mandato |
+| A4 Configuração: plano | A4-configuracao-plano.png | Cartões só com dados da base de dados (preço, perfis e contas) |
+| A5 Configuração: equipa | A5-configuracao-equipa.png | Só "Convidar mais tarde e concluir" até à AS-6 (convites por email) |
 | A6 Configuração: pagamento | A6-configuracao-pagamento.png | Variante: A6-configuracao-pagamento-sucesso.png. Fica para fev–mai 2027 |
 | A7 Entrar | A7-entrar.png |  |
 | A8 Recuperar password | A8-recuperar-password.png | Variantes: A8-recuperar-password-enviado.png e A8-definir-nova-password.png (ecrã aberto pelo link do email) |

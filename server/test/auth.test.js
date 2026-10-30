@@ -104,7 +104,7 @@ describe('sessão na API', () => {
     const app = criarApp({ supabase: simulado({ linha: { nome: 'Inês Martins' } }) });
     const res = await comToken(app);
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ id: INES.id, email: INES.email, nome: 'Inês Martins' });
+    expect(res.body).toEqual({ id: INES.id, email: INES.email, nome: 'Inês Martins', associacoes: [] });
   });
 
   it('sem linha em utilizador usa o nome dos metadados', async () => {
