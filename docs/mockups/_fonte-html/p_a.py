@@ -74,7 +74,7 @@ def a2(camara=False):
         b = 'border:2px solid var(--g);background:#E9F1EB' if sel else 'border:1.2px solid #D8D5CC'
         radio = f'<span class="chk on r">{ic("check","s")}</span>' if sel else '<span class="chk r"></span>'
         return f'<div style="flex:1;{b};border-radius:16px;padding:14px 16px"><div class="row between" style="align-items:flex-start"><div class="row" style="gap:10px;align-items:flex-start"><span style="color:var(--g)">{ic(ico)}</span><div><div style="font-weight:600">{tit}</div><div class="mut xs" style="margin-top:2px">{sub}</div></div></div>{radio}</div></div>'
-    tipo = f'<div class="field"><label style="font-size:14px">Que tipo de conta quer criar?</label><div class="row" style="gap:14px;align-items:stretch">{opt("users","Associação","a partir de 200 €/ano · 1.º mês grátis",ass_sel)}{opt("bld","Câmara municipal","Conta gratuita",not ass_sel)}</div></div>'
+    tipo = f'<div class="field"><label style="font-size:14px">Que tipo de conta quer criar?</label><div class="row" style="gap:14px;align-items:stretch">{opt("users","Associação","Para quem gere uma associação",ass_sel)}{opt("bld","Câmara municipal","Para quem acompanha as associações do concelho",not ass_sel)}</div></div>'
     if camara:
         corpo = f'''<h2>Criar conta</h2><div class="mut" style="margin-bottom:22px">Já tem conta? <b style="color:var(--g);font-weight:600">Entrar</b></div>{tipo}
 <div class="note gy" style="margin:6px 0 22px">{ic("info")}<div><b style="font-weight:600;color:var(--ink)">As contas municipais são validadas pela equipa AssocIA</b><div class="sm" style="margin-top:4px">Diga-nos de que câmara é e quem é o responsável. Confirmamos o pedido junto da câmara antes de ativar a conta.</div></div></div><div class="btn gr lg">Pedir conta municipal</div>'''
@@ -85,7 +85,7 @@ def a2(camara=False):
 <div class="field"><label>Password</label><div class="inp"><span class="row" style="gap:10px">{ic("lock","s")}••••••••••</span></div><div class="hint">Pelo menos 10 caracteres</div></div>
 <div class="row" style="margin-bottom:18px;font-size:13px"><span class="chk on">{ic("check","s")}</span>Aceito os <b style="color:var(--g);font-weight:600">Termos de utilização</b> e a <b style="color:var(--g);font-weight:600">Política de privacidade</b></div>
 <div class="btn lg">Criar conta e continuar</div><div class="xs mut" style="text-align:center;margin-top:14px">A seguir: associação, plano, equipa e pagamento</div>'''
-    return split('<h1>Menos papelada, mais <em>associação!</em></h1>', ['1 mês grátis, sem compromisso', 'Cada pessoa com o perfil certo', 'Dados guardados na União Europeia, de acordo com o RGPD'], corpo)
+    return split('<h1>Menos papelada, mais <em>associação!</em></h1>', ['Prazos, licenças e sócios num só sítio', 'Cada pessoa com o perfil certo', 'A IA propõe, a pessoa decide'], corpo)
 PAGES['A2-criar-conta'] = a2()
 PAGES['A2-criar-conta-estado-camara'] = a2(True)
 

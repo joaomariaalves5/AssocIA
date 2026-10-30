@@ -41,7 +41,8 @@ beforeAll(async () => {
     [USER_B],
   );
   await cliente.query(
-    `insert into public.utilizador (id, nome, email) values ($1, 'Carla Ribeiro', 'carla.b@exemplo.pt')`,
+    `insert into public.utilizador (id, nome, email) values ($1, 'Carla Ribeiro', 'carla.b@exemplo.pt')
+     on conflict (id) do update set nome = excluded.nome`,
     [USER_B],
   );
   await cliente.query(

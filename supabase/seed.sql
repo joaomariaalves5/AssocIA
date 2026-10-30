@@ -35,7 +35,8 @@ where u.id in (
   '11111111-1111-4111-8111-111111111105')
 on conflict do nothing;
 
--- Utilizadores da aplicação.
+-- Utilizadores da aplicação. O trigger de auth.users já os cria (nome derivado do email);
+-- aqui acertam-se os nomes e mantém-se idempotente.
 insert into public.utilizador (id, nome, email)
 select u.id, u.raw_user_meta_data ->> 'nome', u.email
 from auth.users u
@@ -43,7 +44,7 @@ where u.id in (
   '11111111-1111-4111-8111-111111111101', '11111111-1111-4111-8111-111111111102',
   '11111111-1111-4111-8111-111111111103', '11111111-1111-4111-8111-111111111104',
   '11111111-1111-4111-8111-111111111105')
-on conflict (id) do nothing;
+on conflict (id) do update set nome = excluded.nome, email = excluded.email;
 
 -- Associação Estímulo: Premium, Sardoal, mandato de 15 mar 2025 a 15 mar 2027. NIF fictício.
 insert into public.associacao (id, nome, nif, concelho_id, plano_id, inicio_mandato, fim_mandato, estado)
