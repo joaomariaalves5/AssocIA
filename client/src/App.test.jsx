@@ -23,6 +23,15 @@ function respostaJson(corpo, ok = true, status = 200) {
 }
 
 const ASSOCIACAO_FICTICIA = { id: 'a1', nome: 'Associação de Jovens do Sardoal', estado: 'experimental' };
+const PAINEL_FICTICIO = {
+  associacao: { ...ASSOCIACAO_FICTICIA, fim_experimental: '2026-11-30' },
+  utilizador: { id: 'u1', nome: 'Inês Martins', email: 'ines.martins@exemplo.pt' },
+  perfis: ['direcao'],
+  painel: 'direcao',
+  painel_titulo: 'Painel da Direção',
+  perfis_detalhe: [{ chave: 'direcao', rotulo: 'Direção' }],
+  menu: [{ chave: 'painel', rotulo: 'Painel', estado: 'ativo', acesso: 'total' }],
+};
 
 function simularFetch({
   eu = respostaJson({
@@ -31,10 +40,12 @@ function simularFetch({
     nome: 'Inês Martins',
     associacoes: [ASSOCIACAO_FICTICIA],
   }),
+  painel = respostaJson(PAINEL_FICTICIO),
 } = {}) {
   const fetchMock = vi.fn(async (url) => {
     if (url === '/api/saude') return respostaJson({ estado: 'ok' });
     if (url === '/api/eu') return eu;
+    if (url === '/api/painel') return painel;
     throw new Error(`pedido inesperado ${url}`);
   });
   vi.stubGlobal('fetch', fetchMock);
@@ -81,11 +92,11 @@ describe('rotas e sessão', () => {
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument();
   });
 
-  it('com sessão mostra a página inicial com o nome e "API ligada"', async () => {
+  it('com sessão mostra o painel com o nome', async () => {
     estado.sessao = SESSAO;
     await abrir('/');
-    expect(await screen.findByText('API ligada')).toBeInTheDocument();
-    expect(await screen.findByText('Sessão iniciada como Inês Martins')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Painel da Direção' })).toBeInTheDocument();
+    expect((await screen.findAllByText(/Inês Martins/)).length).toBeGreaterThan(0);
     const eu = fetch.mock.calls.find(([url]) => url === '/api/eu');
     expect(eu[1].headers.get('Authorization')).toBe('Bearer token-ficticio');
   });
@@ -93,7 +104,7 @@ describe('rotas e sessão', () => {
   it('com sessão, as rotas públicas redirecionam para "/"', async () => {
     estado.sessao = SESSAO;
     await abrir('/entrar');
-    expect(await screen.findByText('API ligada')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Painel da Direção' })).toBeInTheDocument();
   });
 
   it('sair termina a sessão e vai para Entrar', async () => {
@@ -208,7 +219,7 @@ describe('Definir nova password', () => {
     await abrir('/entrar');
     act(() => estado.ouvinte('PASSWORD_RECOVERY', SESSAO));
     await preencher(NOVA, NOVA);
-    expect(await screen.findByText('API ligada')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Painel da Direção' })).toBeInTheDocument();
     expect(auth.updateUser).toHaveBeenCalledWith({ password: NOVA });
   });
 });
@@ -242,7 +253,7 @@ describe('Entrar', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'ines.martins@exemplo.pt');
     await userEvent.type(screen.getByLabelText('Password'), 'uma-password-longa');
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-    expect(await screen.findByText('API ligada')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Painel da Direção' })).toBeInTheDocument();
     expect(auth.signInWithPassword).toHaveBeenCalledWith({
       email: 'ines.martins@exemplo.pt',
       password: 'uma-password-longa',
@@ -303,7 +314,7 @@ describe('Criar conta', () => {
     });
     await abrir('/criar-conta');
     await preencher();
-    expect(await screen.findByText('API ligada')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Painel da Direção' })).toBeInTheDocument();
     expect(auth.signUp).toHaveBeenCalledWith({
       email: 'ines.martins@exemplo.pt',
       password: 'uma-password-longa',

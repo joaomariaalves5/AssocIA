@@ -9,9 +9,11 @@ import {
   RotaRecuperacao,
   RotaSemAssociacao,
 } from './auth/Rotas.jsx';
+import LayoutApp from './componentes/LayoutApp.jsx';
 import CriarConta from './paginas/CriarConta.jsx';
 import Entrar from './paginas/Entrar.jsx';
 import Inicio from './paginas/Inicio.jsx';
+import PaginaItem from './paginas/PaginaItem.jsx';
 import NovaPassword from './paginas/NovaPassword.jsx';
 import RecuperarPassword from './paginas/RecuperarPassword.jsx';
 import Registo from './paginas/Registo.jsx';
@@ -33,7 +35,10 @@ export default function App() {
         <Route element={<RotaProtegida />}>
           <Route element={<RotaPerfil />}>
             <Route element={<RotaComAssociacao />}>
-              <Route path="/" element={<Inicio />} />
+              <Route element={<LayoutApp />}>
+                <Route path="/" element={<Inicio />} />
+                <Route path="/:chave" element={<PaginaItem />} />
+              </Route>
             </Route>
             <Route element={<RotaSemAssociacao />}>
               <Route path="/registo" element={<Registo />} />

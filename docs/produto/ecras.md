@@ -53,6 +53,13 @@ A numeração é a da especificação. A tabela no fim liga cada ecrã ao mockup
 - **Mesa da AG:** Painel, Calendário, Documentos, Assembleia Geral, Sócios (só leitura), Burocracias (só leitura).
 - **Colaborador:** Painel, Calendário, Eventos e licenças, Sócios (só leitura).
 
+Regras dos menus (AS-5):
+- O menu vem da API e é calculado no servidor a partir dos perfis de quem pede. Quem tem vários perfis vê a união dos menus; se o mesmo item aparece com níveis diferentes, vale o nível mais alto (por exemplo, "Sócios e quotas" da Direção vence "Sócios (só leitura)").
+- "Só leitura" quer dizer que o item abre, mas sem ações de edição.
+- "Em breve" quer dizer que o item aparece com a etiqueta "breve" e não abre.
+- O Colaborador vê "Sócios (só leitura)" enquanto a opção "Colaboradores podem ver os sócios" estiver ligada (é o valor por omissão; a opção ainda não existe na aplicação).
+- Há um painel por perfil (B1, B2, B3). Quem tem vários perfis vê o painel do perfil mais alto (Direção, depois Mesa da AG, depois Colaborador).
+
 Permissões de cada ecrã: `perfis-permissoes.md`. Fluxos entre ecrãs: `fluxos.md`.
 
 ## Ligação aos mockups

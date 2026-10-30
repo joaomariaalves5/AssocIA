@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { apiFetch, ErroApi, NaoAutorizado } from '../api.js';
+import { apiFetch, definirAssociacaoAtiva, ErroApi, NaoAutorizado } from '../api.js';
 import { SERVICO_INDISPONIVEL } from './mensagens.js';
 import { useAuth } from './AuthContext.jsx';
 
@@ -14,11 +14,13 @@ export function PerfilProvider({ children }) {
 
   const carregar = useCallback(async ({ silencioso = false } = {}) => {
     const numero = (pedido.current += 1);
+    if (!silencioso) definirAssociacaoAtiva(null);
     if (!silencioso) setDados({ eu: null, estado: 'a_carregar', erro: '', dono: idUtilizador });
     try {
       const resposta = await apiFetch('/api/eu');
       const eu = await resposta.json().catch(() => ({}));
       if (numero !== pedido.current) return;
+      definirAssociacaoAtiva(eu.associacoes?.[0]?.id);
       setDados({ eu: { ...eu, associacoes: eu.associacoes ?? [] }, estado: 'ok', erro: '', dono: idUtilizador });
     } catch (erro) {
       // NaoAutorizado: a sessão já foi terminada e as rotas redirecionam para /entrar.
@@ -31,6 +33,7 @@ export function PerfilProvider({ children }) {
   useEffect(() => {
     if (!idUtilizador) {
       pedido.current += 1;
+      definirAssociacaoAtiva(null);
       return undefined;
     }
     carregar();

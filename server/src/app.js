@@ -1,5 +1,6 @@
 import express from 'express';
 import { exigirSessao } from './auth.js';
+import { criarRotasPainel } from './painel.js';
 import { associacoesDoUtilizador, criarRotasAssociacoes } from './associacoes.js';
 
 export function criarApp({ supabase } = {}) {
@@ -49,6 +50,7 @@ export function criarApp({ supabase } = {}) {
   });
 
   app.use('/api', criarRotasAssociacoes(supabase));
+  app.use('/api', criarRotasPainel(supabase));
 
   app.use((_req, res) => {
     res.status(404).json({ estado: 'erro', mensagem: 'Recurso não encontrado.' });

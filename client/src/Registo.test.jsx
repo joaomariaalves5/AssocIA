@@ -34,6 +34,20 @@ const PLANOS = [
     max_contas: null,
   },
 ];
+const PAINEL = {
+  associacao: {
+    id: 'a1',
+    nome: 'Associação de Jovens do Sardoal',
+    estado: 'experimental',
+    fim_experimental: '2026-11-30',
+  },
+  utilizador: { id: 'u1', nome: 'Inês Martins', email: 'ines.martins@exemplo.pt' },
+  perfis: ['direcao'],
+  painel: 'direcao',
+  painel_titulo: 'Painel da Direção',
+  perfis_detalhe: [{ chave: 'direcao', rotulo: 'Direção' }],
+  menu: [{ chave: 'painel', rotulo: 'Painel', estado: 'ativo', acesso: 'total' }],
+};
 const CONCELHOS = [{ id: 'c1', nome: 'Sardoal', distrito: 'Santarém' }];
 
 function resposta(corpo, status = 200) {
@@ -64,6 +78,7 @@ beforeEach(() => {
           ? resposta({ estado: 'erro', mensagem: 'Base de dados em manutenção.' }, 503)
           : resposta(euAtual);
       }
+      if (url === '/api/painel') return resposta(PAINEL);
       if (url === '/api/planos') return resposta({ planos: PLANOS });
       if (url === '/api/concelhos') return resposta({ concelhos: CONCELHOS });
       if (url === '/api/associacoes') return post(opcoes);

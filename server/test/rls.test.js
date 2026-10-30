@@ -122,9 +122,12 @@ describe('isolamento entre associações (RLS)', () => {
 
   it('A não altera dados de B (0 linhas) nem escreve em membro (permission denied)', async () => {
     await comoUtilizador(INES, async (q) => {
-      expect((await q("update public.associacao set nome = 'Invadida' where id = $1", [ASSOC_B])).rowCount).toBe(0);
       expect((await q('update public.utilizador set nome = $2 where id = $1', [USER_B, 'x'])).rowCount).toBe(0);
     });
+    // Só o servidor escreve em associacao: nem na própria nem na alheia.
+    await expect(
+      comoUtilizador(INES, (q) => q("update public.associacao set nome = 'Invadida' where id = $1", [ASSOC_B])),
+    ).rejects.toThrow(/permission denied for table associacao/);
     await expect(comoUtilizador(INES, (q) => q('update public.membro set cargo = $2 where id = $1', [MEMBRO_B, 'x']))).rejects.toThrow(NEGADO);
     await expect(comoUtilizador(INES, (q) => q('delete from public.membro where id = $1', [MEMBRO_B]))).rejects.toThrow(NEGADO);
     const { rows } = await cliente.query('select nome from public.associacao where id = $1', [ASSOC_B]);
@@ -148,7 +151,6 @@ describe('isolamento entre associações (RLS)', () => {
       expect((await q('select id from public.associacao where id = $1', [ESTIMULO])).rows).toHaveLength(0);
       expect((await q('select id from public.membro where associacao_id = $1', [ESTIMULO])).rows).toHaveLength(0);
       expect((await q('select id from public.utilizador where id = $1', [INES])).rows).toHaveLength(0);
-      expect((await q("update public.associacao set nome = 'x' where id = $1", [ESTIMULO])).rowCount).toBe(0);
       const todas = await q('select id from public.associacao');
       expect(todas.rows.map((r) => r.id)).toEqual([ASSOC_B]);
     });
@@ -167,24 +169,31 @@ describe('isolamento entre associações (RLS)', () => {
 });
 
 describe('acesso dentro da própria associação', () => {
-  it('a Inês (administradora, Direção) lê e altera o nome da Estímulo', async () => {
+  it('a Inês (administradora, Direção) lê a Estímulo mas já não a altera diretamente', async () => {
     await comoUtilizador(INES, async (q) => {
       const lida = await q('select nome from public.associacao where id = $1', [ESTIMULO]);
       expect(lida.rows).toHaveLength(1);
-      const upd = await q("update public.associacao set nome = 'Estímulo (novo nome)' where id = $1", [ESTIMULO]);
-      expect(upd.rowCount).toBe(1);
-      const depois = await q('select nome from public.associacao where id = $1', [ESTIMULO]);
-      expect(depois.rows[0].nome).toBe('Estímulo (novo nome)');
       expect((await q('select id from public.membro where associacao_id = $1', [ESTIMULO])).rows).toHaveLength(5);
     });
+    const SEM_PERMISSAO = /permission denied for table associacao/;
+    await expect(
+      comoUtilizador(INES, (q) => q("update public.associacao set nome = 'Estímulo (novo nome)' where id = $1", [ESTIMULO])),
+    ).rejects.toThrow(SEM_PERMISSAO);
+    await expect(
+      comoUtilizador(INES, (q) => q("update public.associacao set nif = '509999991' where id = $1", [ESTIMULO])),
+    ).rejects.toThrow(SEM_PERMISSAO);
+    const { rows } = await cliente.query('select nome from public.associacao where id = $1', [ESTIMULO]);
+    expect(rows[0].nome).toMatch(/Est[ií]mulo(?! \(novo)/);
   });
 
   it('a Marta (colaboradora) lê, mas não altera a associação nem apaga membros', async () => {
     await comoUtilizador(MARTA, async (q) => {
       expect((await q('select id from public.associacao where id = $1', [ESTIMULO])).rows).toHaveLength(1);
       expect((await q('select id from public.membro where associacao_id = $1', [ESTIMULO])).rows).toHaveLength(5);
-      expect((await q("update public.associacao set nome = 'x' where id = $1", [ESTIMULO])).rowCount).toBe(0);
     });
+    await expect(
+      comoUtilizador(MARTA, (q) => q("update public.associacao set nome = 'x' where id = $1", [ESTIMULO])),
+    ).rejects.toThrow(/permission denied for table associacao/);
     await expect(
       comoUtilizador(MARTA, (q) => q('delete from public.membro where associacao_id = $1', [ESTIMULO])),
     ).rejects.toThrow(NEGADO);
@@ -234,6 +243,16 @@ describe('escrita em membro, colunas protegidas e referência', () => {
       comoUtilizador(INES, (q) => q("insert into public.concelho (nome) values ('Falso')")),
     ).rejects.toThrow(NEGADO);
     await expect(comoUtilizador(INES, (q) => q('delete from public.concelho'))).rejects.toThrow(NEGADO);
+  });
+
+  it('o service_role edita o nome da associação; a Inês continua sem permissão', async () => {
+    const r = await como('service_role', null, (q) =>
+      q("update public.associacao set nome = 'Nome editado pelo servidor' where id = $1", [ESTIMULO]),
+    );
+    expect(r.rowCount).toBe(1);
+    await expect(
+      comoUtilizador(INES, (q) => q("update public.associacao set nome = 'x' where id = $1", [ESTIMULO])),
+    ).rejects.toThrow(/permission denied for table associacao/);
   });
 
   it('o service_role consegue inserir em membro', async () => {
