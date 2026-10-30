@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../supabase.js';
 import { useAuth } from '../auth/AuthContext.jsx';
+import { lerDestino } from '../auth/destino.js';
 import {
   SERVICO_INDISPONIVEL,
   mensagemDeErro,
@@ -14,7 +15,8 @@ import { BotaoPrimario, CLASSE_LIGACAO, Campo, ErroGeral, Nota } from '../compon
 export default function Entrar() {
   const navegar = useNavigate();
   const { disponivel } = useAuth();
-  const [email, setEmail] = useState('');
+  const [parametros] = useSearchParams();
+  const [email, setEmail] = useState(parametros.get('email') ?? '');
   const [password, setPassword] = useState('');
   const [erros, setErros] = useState({});
   const [erroGeral, setErroGeral] = useState('');
@@ -34,7 +36,7 @@ export default function Entrar() {
     try {
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) setErroGeral(mensagemDeErro(error));
-      else navegar('/', { replace: true });
+      else navegar(lerDestino() || '/', { replace: true });
     } catch (erro) {
       setErroGeral(mensagemDeErro(erro));
     } finally {
@@ -76,7 +78,7 @@ export default function Entrar() {
             Criar conta
           </Link>
         </p>
-        <Nota>Foi convidado para uma associação? Use o link do email de convite.</Nota>
+        <Nota>Foi convidado para uma associação? Abra o link do email de convite: depois de entrar, aceita o convite e fica com os perfis atribuídos.</Nota>
       </form>
     </LayoutAuth>
   );

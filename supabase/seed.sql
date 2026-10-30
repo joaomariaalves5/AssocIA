@@ -62,3 +62,13 @@ insert into public.membro (utilizador_id, associacao_id, perfis, cargo, admin_co
   ('11111111-1111-4111-8111-111111111104', '22222222-2222-4222-8222-222222222201', '{mesa_ag}',     'Presidente da Mesa', false, false),
   ('11111111-1111-4111-8111-111111111105', '22222222-2222-4222-8222-222222222201', '{colaborador}', 'Colaboradora',       false, false)
 on conflict (utilizador_id, associacao_id) do nothing;
+
+-- Convite pendente para Pedro Nunes (AS-6). Dados fictícios; o hash não corresponde a nenhum token real.
+insert into public.convite (id, associacao_id, email, perfis, token_hash, estado, expira_em, convidado_por)
+values (
+  '66666666-6666-4666-8666-666666666601', '22222222-2222-4222-8222-222222222201',
+  'pedro.nunes@exemplo.pt', '{colaborador}',
+  'seed0000000000000000000000000000000000000000000000000000000001', 'pendente',
+  now() + interval '7 days', '11111111-1111-4111-8111-111111111101'
+)
+on conflict (id) do nothing;

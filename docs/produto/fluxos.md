@@ -56,7 +56,7 @@ Cada fluxo indica os ecrãs pela numeração de `ecras.md` (por exemplo, B7 é "
 
 1. Página inicial (A1), depois Criar conta (A2).
 2. Configuração em 3 passos: associação (A3), plano (A4) e equipa (A5). O passo de pagamento (A6, Stripe em modo de teste) só entra em fev–mai 2027: até lá o registo termina no passo equipa.
-3. No fim do passo equipa a associação é criada com o estado "experimental" até à data de registo + 1 mês, e quem registou fica administrador da conta com o perfil Direção. O convite da equipa por email é da AS-6: por agora o passo equipa só permite "convidar mais tarde".
+3. No fim do passo equipa a associação é criada com o estado "experimental" até à data de registo + 1 mês, e quem registou fica administrador da conta com o perfil Direção. O passo equipa só permite "convidar mais tarde"; os convites por email estão em Utilizadores e perfis (B14, AS-6).
 4. Entra no Painel da Direção (B1).
 
 **Nota:** os mockups foram refeitos para este fluxo (3 passos, dois planos). O mockup do pagamento (A6) mostra o 4.º passo futuro. A ligação ecrã a ficheiro está em `ecras.md`.

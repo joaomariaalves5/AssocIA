@@ -1,5 +1,6 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from './AuthContext.jsx';
+import { lerDestino } from './destino.js';
 import { usePerfil } from './PerfilContext.jsx';
 
 function ACarregar() {
@@ -22,7 +23,7 @@ export function RotaPublica() {
   const { sessao, aCarregar, emRecuperacao } = useAuth();
   if (aCarregar) return <ACarregar />;
   if (emRecuperacao) return <Navigate to="/nova-password" replace />;
-  if (sessao) return <Navigate to="/" replace />;
+  if (sessao) return <Navigate to={lerDestino() || '/'} replace />;
   return <Outlet />;
 }
 
