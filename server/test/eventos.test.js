@@ -319,6 +319,50 @@ describe('isolamento por associação', () => {
   });
 });
 
+describe('GET /api/eventos/:id: checklist (B8, só leitura)', () => {
+  const CAMPOS_TAREFA = [
+    'id', 'entidade', 'tarefa', 'prazo', 'fonte', 'data_verificacao', 'a_verificar', 'quem_perguntar',
+    'estado_enquadramento', 'tratada', 'tratada_por', 'tratada_perfil', 'tratada_em', 'ordem',
+  ];
+  it('cada tarefa traz os campos de B8, para Direção e Colaborador', async () => {
+    const { body } = await criar('ines');
+    for (const quem of ['ines', 'marta']) {
+      const res = await obter(quem, body.evento.id);
+      expect(res.status).toBe(200);
+      expect(res.body.tarefas.length).toBeGreaterThan(0);
+      for (const t of res.body.tarefas) {
+        for (const c of CAMPOS_TAREFA) expect(t, c).toHaveProperty(c);
+      }
+    }
+  });
+  it('uma associação não lê o evento nem as tarefas de outra', async () => {
+    const a = (await criar('ines')).body;
+    const b = (await criar('carla')).body;
+    const cruzado = await obter('carla', a.evento.id);
+    expect(cruzado.status).toBe(404);
+    expect(cruzado.body).not.toHaveProperty('tarefas');
+    expect(cruzado.body).not.toHaveProperty('evento');
+    const idsA = new Set(a.tarefas.map((t) => t.id));
+    const proprio = await obter('carla', b.evento.id);
+    expect(proprio.status).toBe(200);
+    expect(proprio.body.tarefas.every((t) => !idsA.has(t.id))).toBe(true);
+  });
+  it('evento inexistente dá 404', async () => {
+    const res = await obter('ines', uuid(7777));
+    expect(res.status).toBe(404);
+    expect(res.body.codigo).toBe('evento_nao_encontrado');
+  });
+  it('Mesa da AG: 403 sem_permissao em GET /:id e GET / (comportamento atual)', async () => {
+    const { body } = await criar('ines');
+    for (const res of [await obter('mesa', body.evento.id), await listar('mesa')]) {
+      expect(res.status).toBe(403);
+      expect(res.body.codigo).toBe('sem_permissao');
+      expect(res.body).not.toHaveProperty('tarefas');
+      expect(res.body).not.toHaveProperty('eventos');
+    }
+  });
+});
+
 describe('PUT /api/eventos/:id', () => {
   it('Direção e Colaborador editam; a checklist ajusta-se', async () => {
     const { body } = await criar('ines');

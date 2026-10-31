@@ -31,7 +31,14 @@ function CartaoEvento({ evento, editavel }) {
   const percentagem = total > 0 ? Math.round((tratadas / total) * 100) : 0;
   return (
     <li className="flex flex-col gap-3 rounded-2xl border border-black/10 p-5">
-      <h2 className="text-lg font-bold">{evento.nome}</h2>
+      <h2 className="text-lg font-bold">
+        <Link
+          to={`/eventos/${encodeURIComponent(evento.id)}`}
+          className={`hover:underline ${FOCO}`}
+        >
+          {evento.nome}
+        </Link>
+      </h2>
       <p className="text-sm text-cinza">{intervalo(evento)}</p>
       <p className="text-sm text-cinza">
         {evento.local}
