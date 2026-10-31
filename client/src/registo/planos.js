@@ -1,4 +1,4 @@
-const NOMES_PERFIS = { direcao: 'Direção', mesa_ag: 'Mesa da AG', colaborador: 'Colaborador' };
+export const NOMES_PERFIS = { direcao: 'Direção', mesa_ag: 'Mesa da AG', colaborador: 'Colaborador' };
 
 const formatadorEuro = new Intl.NumberFormat('pt-PT', { style: 'currency', currency: 'EUR' });
 

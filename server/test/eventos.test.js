@@ -79,6 +79,10 @@ function reiniciar() {
     ],
     regra_licenciamento: REGRAS,
     feriado: FERIADOS,
+    utilizador: [
+      { id: U.ines.id, nome: 'Inês Costa' },
+      { id: U.marta.id, nome: 'Marta Sousa' },
+    ],
     evento: [],
     tarefa_checklist: [],
   };
@@ -138,13 +142,17 @@ function simulado() {
     from: (tabela) => {
       const filtros = [];
       let ordem;
+      let alteracao = null;
       const executar = () => {
+        if (alteracao) tabelas[tabela].filter((l) => filtros.every((f) => f(l))).forEach((l) => Object.assign(l, alteracao));
         let linhas = tabelas[tabela].filter((l) => filtros.every((f) => f(l)));
         if (ordem) linhas = [...linhas].sort((a, b) => String(a[ordem]).localeCompare(String(b[ordem])));
         return { data: linhas.map((l) => embutir(tabela, l)), error: null };
       };
       const q = {
         select: () => q,
+        update: (valores) => ((alteracao = valores), q),
+        in: (c, vs) => (filtros.push((l) => vs.includes(l[c])), q),
         eq: (c, v) => (filtros.push((l) => l[c] === v), q),
         order: (c) => ((ordem = c), q),
         maybeSingle: async () => {
@@ -360,6 +368,104 @@ describe('GET /api/eventos/:id: checklist (B8, só leitura)', () => {
       expect(res.body).not.toHaveProperty('tarefas');
       expect(res.body).not.toHaveProperty('eventos');
     }
+  });
+});
+
+describe('PUT /api/eventos/:id/tarefas/:tarefaId/tratada (AS-10)', () => {
+  const tratar = (quem, eventoId, tarefaId, corpo) =>
+    com(request(app).put(`/api/eventos/${eventoId}/tarefas/${tarefaId}/tratada`), quem).send(corpo);
+  const preparar = async () => {
+    const { body } = await criar('ines');
+    return { eventoId: body.evento.id, tarefaId: body.tarefas[0].id };
+  };
+
+  it('Mesa da AG recebe 403 e nada é gravado', async () => {
+    const { eventoId, tarefaId } = await preparar();
+    const res = await tratar('mesa', eventoId, tarefaId, { tratada: true });
+    expect(res.status).toBe(403);
+    expect(res.body.codigo).toBe('sem_permissao');
+    expect(tabelas.tarefa_checklist.every((t) => !t.tratada)).toBe(true);
+  });
+  it('sem sessão dá 401', async () => {
+    const { eventoId, tarefaId } = await preparar();
+    expect((await tratar(null, eventoId, tarefaId, { tratada: true })).status).toBe(401);
+  });
+  it('Direção e Colaborador marcam e o rasto fica gravado', async () => {
+    const { eventoId } = await preparar();
+    const ids = tabelas.tarefa_checklist.map((t) => t.id);
+    const antes = Date.now();
+    const r1 = await tratar('marta', eventoId, ids[0], { tratada: true });
+    expect(r1.status).toBe(200);
+    expect(r1.body.tarefa).toMatchObject({
+      id: ids[0], tratada: true, tratada_por: U.marta.id, tratada_por_nome: 'Marta Sousa', tratada_perfil: 'colaborador',
+    });
+    const linha = tabelas.tarefa_checklist.find((t) => t.id === ids[0]);
+    expect(linha).toMatchObject({ tratada: true, tratada_por: U.marta.id, tratada_perfil: 'colaborador' });
+    expect(new Date(linha.tratada_em).getTime()).toBeGreaterThanOrEqual(antes);
+    const r2 = await tratar('ines', eventoId, ids[1], { tratada: true });
+    expect(r2.status).toBe(200);
+    expect(r2.body.tarefa).toMatchObject({ tratada_perfil: 'direcao', tratada_por_nome: 'Inês Costa' });
+  });
+  it('é idempotente', async () => {
+    const { eventoId, tarefaId } = await preparar();
+    await tratar('ines', eventoId, tarefaId, { tratada: true });
+    const res = await tratar('ines', eventoId, tarefaId, { tratada: true });
+    expect(res.status).toBe(200);
+    expect(res.body.tarefa.tratada).toBe(true);
+  });
+  it('desmarcar limpa o rasto', async () => {
+    const { eventoId, tarefaId } = await preparar();
+    await tratar('marta', eventoId, tarefaId, { tratada: true });
+    for (let i = 0; i < 2; i++) {
+      const res = await tratar('ines', eventoId, tarefaId, { tratada: false });
+      expect(res.status).toBe(200);
+      expect(res.body.tarefa).toMatchObject({
+        tratada: false, tratada_por: null, tratada_por_nome: null, tratada_perfil: null, tratada_em: null,
+      });
+    }
+    expect(tabelas.tarefa_checklist.find((t) => t.id === tarefaId)).toMatchObject({
+      tratada: false, tratada_por: null, tratada_perfil: null, tratada_em: null,
+    });
+  });
+  it('tarefa de outro evento ou de outra associação dá 404 e nada muda', async () => {
+    const { eventoId, tarefaId } = await preparar();
+    const outro = (await criar('ines', { ...FESTA_CORPO, nome: 'Outro' })).body.evento.id;
+    const deB = (await criar('carla')).body;
+    const casos = [
+      ['ines', outro, tarefaId], // evento errado
+      ['carla', eventoId, tarefaId], // associação errada
+      ['ines', deB.evento.id, deB.tarefas[0].id], // evento de outra associação
+      ['ines', eventoId, uuid(9999)], // inexistente
+      ['ines', 'x', 'y'], // ids inválidos
+    ];
+    for (const [quem, e, t] of casos) {
+      const res = await tratar(quem, e, t, { tratada: true });
+      expect(res.status).toBe(404);
+      expect(res.body.codigo).toBe('tarefa_nao_encontrada');
+    }
+    expect(tabelas.tarefa_checklist.every((t) => !t.tratada)).toBe(true);
+  });
+  it('corpo inválido dá 400', async () => {
+    const { eventoId, tarefaId } = await preparar();
+    for (const corpo of [{}, { tratada: 'sim' }, { tratada: 1 }, { tratada: null }, [true]]) {
+      const res = await tratar('ines', eventoId, tarefaId, corpo);
+      expect(res.status).toBe(400);
+      expect(res.body.codigo).toBe('pedido_invalido');
+    }
+    expect(tabelas.tarefa_checklist.every((t) => !t.tratada)).toBe(true);
+  });
+  it('GET /:id devolve tratada_por_nome (nulo se a pessoa já não existe)', async () => {
+    const { eventoId, tarefaId } = await preparar();
+    const outra = tabelas.tarefa_checklist[1].id;
+    await tratar('marta', eventoId, tarefaId, { tratada: true });
+    await tratar('ines', eventoId, outra, { tratada: true });
+    tabelas.utilizador = tabelas.utilizador.filter((u) => u.id !== U.ines.id);
+    const res = await obter('ines', eventoId);
+    const t = res.body.tarefas.find((x) => x.id === tarefaId);
+    expect(t).toMatchObject({ tratada_por: U.marta.id, tratada_por_nome: 'Marta Sousa', tratada_perfil: 'colaborador' });
+    const o = res.body.tarefas.find((x) => x.id === outra);
+    expect(o.tratada_por_nome).toBeNull();
+    expect(res.body.tarefas.find((x) => !x.tratada).tratada_por_nome).toBeNull();
   });
 });
 

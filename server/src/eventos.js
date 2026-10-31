@@ -120,6 +120,9 @@ export function validarEvento(corpo) {
 const CAMPOS_EVENTO =
   'id, tipo, nome, local, concelho_id, inicio, fim, hora_inicio, hora_fim, lotacao, inclui, criado_em, atualizado_em, concelho:concelho_id(id, nome, distrito)';
 
+const CAMPOS_TAREFA =
+  'id, entidade, tarefa, prazo, fonte, data_verificacao, a_verificar, quem_perguntar, estado_enquadramento, observacoes, ordem, tratada, tratada_por, tratada_perfil, tratada_em';
+
 function eventoPublico(e) {
   const c = um(e.concelho);
   return {
@@ -139,7 +142,7 @@ function eventoPublico(e) {
   };
 }
 
-function tarefaPublica(t) {
+function tarefaPublica(t, nomes = new Map()) {
   return {
     id: t.id,
     entidade: t.entidade,
@@ -154,6 +157,7 @@ function tarefaPublica(t) {
     ordem: t.ordem,
     tratada: t.tratada,
     tratada_por: t.tratada_por ?? null,
+    tratada_por_nome: t.tratada_por ? (nomes.get(t.tratada_por) ?? null) : null,
     tratada_perfil: t.tratada_perfil ?? null,
     tratada_em: t.tratada_em ?? null,
   };
@@ -198,17 +202,25 @@ export function criarRotasEventos(supabase) {
   async function lerTarefas(assocId, eventoId) {
     const { data, error } = await supabase
       .from('tarefa_checklist')
-      .select(
-        'id, entidade, tarefa, prazo, fonte, data_verificacao, a_verificar, quem_perguntar, estado_enquadramento, observacoes, ordem, tratada, tratada_por, tratada_perfil, tratada_em, regra:regra_id(categoria:categoria_regra_id(ordem))',
-      )
+      .select(`${CAMPOS_TAREFA}, regra:regra_id(categoria:categoria_regra_id(ordem))`)
       .eq('evento_id', eventoId)
       .eq('associacao_id', assocId);
     if (error) throw error;
+    const nomes = await lerNomes((data ?? []).map((t) => t.tratada_por));
     // Mesma ordenação do motor: ordem da categoria, depois ordem da regra.
     const ordemCat = (t) => Number(um(um(t.regra)?.categoria)?.ordem) || 0;
     return (data ?? [])
       .sort((a, b) => ordemCat(a) - ordemCat(b) || (a.ordem ?? 0) - (b.ordem ?? 0))
-      .map(tarefaPublica);
+      .map((t) => tarefaPublica(t, nomes));
+  }
+
+  /** Nomes (utilizador.nome) por id; ids que já não existem ficam de fora. */
+  async function lerNomes(ids) {
+    const unicos = [...new Set(ids.filter(Boolean))];
+    if (unicos.length === 0) return new Map();
+    const { data, error } = await supabase.from('utilizador').select('id, nome').in('id', unicos);
+    if (error) throw error;
+    return new Map((data ?? []).map((u) => [u.id, u.nome]));
   }
 
   async function respostaEvento(assocId, id) {
@@ -333,6 +345,60 @@ export function criarRotasEventos(supabase) {
       const id = await guardar(req, res, existente.id);
       if (!id) return undefined;
       return res.json(await respostaEvento(req.membro.associacaoId, id));
+    } catch (e) {
+      return next(e);
+    }
+  });
+
+  // Marcar ou desmarcar uma tarefa como tratada (idempotente). Direção e Colaborador.
+  router.put('/:id/tarefas/:tarefaId/tratada', membro, ver, async (req, res, next) => {
+    try {
+      const { id, tarefaId } = req.params;
+      const corpo = req.body;
+      if (
+        corpo === null || typeof corpo !== 'object' || Array.isArray(corpo) ||
+        typeof corpo.tratada !== 'boolean'
+      ) {
+        return erro(res, 400, MSG.pedido, 'pedido_invalido');
+      }
+      const naoExiste = () => erro(res, 404, 'Esta tarefa não existe.', 'tarefa_nao_encontrada');
+      if (!UUID.test(id) || !UUID.test(tarefaId)) return naoExiste();
+
+      const assocId = req.membro.associacaoId;
+      const { data: existente, error: e1 } = await supabase
+        .from('tarefa_checklist')
+        .select('id')
+        .eq('id', tarefaId.toLowerCase())
+        .eq('evento_id', id.toLowerCase())
+        .eq('associacao_id', assocId)
+        .maybeSingle();
+      if (e1) throw e1;
+      if (!existente) return naoExiste();
+
+      // Perfil com que age nesta associação (Direção prevalece se tiver os dois).
+      const perfil = req.membro.perfis.includes('direcao') ? 'direcao' : 'colaborador';
+      const valores = corpo.tratada
+        ? {
+            tratada: true,
+            tratada_por: req.utilizador.id,
+            tratada_perfil: perfil,
+            tratada_em: new Date().toISOString(),
+          }
+        : { tratada: false, tratada_por: null, tratada_perfil: null, tratada_em: null };
+
+      const { data: atualizada, error: e2 } = await supabase
+        .from('tarefa_checklist')
+        .update(valores)
+        .eq('id', existente.id)
+        .eq('evento_id', id.toLowerCase())
+        .eq('associacao_id', assocId)
+        .select(CAMPOS_TAREFA)
+        .maybeSingle();
+      if (e2) throw e2;
+      if (!atualizada) return naoExiste();
+
+      const nomes = await lerNomes([atualizada.tratada_por]);
+      return res.json({ tarefa: tarefaPublica(atualizada, nomes) });
     } catch (e) {
       return next(e);
     }

@@ -7,6 +7,7 @@ import { CLASSE_LIGACAO, ErroGeral } from '../componentes/formulario.jsx';
 import { hora, podeEditar, rotuloInclui, textoProgresso } from '../navegacao/eventos.js';
 import { urgencia } from '../navegacao/urgencia.js';
 import { formatarData } from '../registo/datas.js';
+import { NOMES_PERFIS } from '../registo/planos.js';
 import { SemAcesso } from './Eventos.jsx';
 
 const FOCO = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde';
@@ -44,14 +45,17 @@ function intervalo(e) {
   return `${inicio}${fim}${horas}`;
 }
 
-function Tarefa({ tarefa, hoje }) {
+function rastoTratada(tarefa) {
+  const quem = tarefa.tratada_por_nome ?? 'Utilizador removido';
+  const perfil = tarefa.tratada_perfil ? ` (${NOMES_PERFIS[tarefa.tratada_perfil] ?? tarefa.tratada_perfil})` : '';
+  const data = tarefa.tratada_em ? formatarData(String(tarefa.tratada_em).slice(0, 10), { comAno: false }) : '';
+  return `Tratada por ${quem}${perfil}${data ? ` · ${data}` : ''}`;
+}
+
+function Tarefa({ tarefa, hoje, editavel, aGuardar, erro, aoAlternar }) {
   const u = urgencia(tarefa, hoje);
   const estilo = ESTILOS[u.nivel] ?? ESTILOS.sem_prazo;
   const ambigua = tarefa.estado_enquadramento === 'a_confirmar';
-  const tratadaPor = [
-    tarefa.tratada_por ? `por ${tarefa.tratada_por}${tarefa.tratada_perfil ? ` (${tarefa.tratada_perfil})` : ''}` : '',
-    tarefa.tratada_em ? formatarData(String(tarefa.tratada_em).slice(0, 10), { comAno: false }) : '',
-  ].filter(Boolean);
   return (
     <li className={`rounded-2xl border p-4 ${estilo.cartao}`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -69,8 +73,22 @@ function Tarefa({ tarefa, hoje }) {
         <p className="mt-1 text-sm font-semibold">até {formatarData(tarefa.prazo, { comAno: false })}</p>
       )}
       {tarefa.tratada && (
-        <p className="mt-1 text-sm text-cinza">
-          Tratada{tratadaPor.length ? ` ${tratadaPor.join(' · ')}` : ''}
+        <p className="mt-1 text-sm text-cinza">{rastoTratada(tarefa)}</p>
+      )}
+      {editavel && (
+        <button
+          type="button"
+          disabled={aGuardar}
+          aria-label={`${tarefa.tratada ? 'Desmarcar' : 'Marcar como tratada'}: ${tarefa.tarefa}`}
+          onClick={() => aoAlternar(tarefa)}
+          className={`mt-3 inline-flex h-11 items-center rounded-full border border-black/15 px-4 text-sm font-semibold disabled:opacity-50 ${FOCO}`}
+        >
+          {tarefa.tratada ? 'Desmarcar' : 'Marcar como tratada'}
+        </button>
+      )}
+      {erro && (
+        <p role="alert" className="mt-2 text-sm font-semibold text-red-800">
+          {erro}
         </p>
       )}
       {ambigua && (
@@ -88,13 +106,43 @@ function Tarefa({ tarefa, hoje }) {
   );
 }
 
-// B8 Evento e checklist de licenças (só leitura). `hoje` é injetável para testes.
+// B8 Evento e checklist de licenças. `hoje` é injetável para testes.
 export default function EventoChecklist({ hoje }) {
   const { id } = useParams();
   const { dados } = usePainel();
   const item = dados.menu.find((i) => i.chave === 'eventos');
   const [estado, setEstado] = useState({ fase: 'a_carregar', erro: '', evento: null, tarefas: [], tipos: [] });
+  const [aGuardar, setAGuardar] = useState({});
+  const [errosTarefa, setErrosTarefa] = useState({});
   const pedido = useRef(0);
+
+  const alternar = useCallback(
+    async (tarefa) => {
+      setAGuardar((s) => ({ ...s, [tarefa.id]: true }));
+      setErrosTarefa((s) => ({ ...s, [tarefa.id]: '' }));
+      try {
+        const resposta = await apiFetch(
+          `/api/eventos/${encodeURIComponent(id)}/tarefas/${encodeURIComponent(tarefa.id)}/tratada`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ tratada: !tarefa.tratada }),
+          },
+        );
+        const corpo = await resposta.json().catch(() => ({}));
+        if (corpo.tarefa) {
+          setEstado((e) => ({ ...e, tarefas: e.tarefas.map((t) => (t.id === tarefa.id ? { ...t, ...corpo.tarefa } : t)) }));
+        }
+      } catch (erro) {
+        if (erro instanceof NaoAutorizado) return;
+        const mensagem = erro instanceof ErroApi ? erro.message : SERVICO_INDISPONIVEL;
+        setErrosTarefa((s) => ({ ...s, [tarefa.id]: mensagem }));
+      } finally {
+        setAGuardar((s) => ({ ...s, [tarefa.id]: false }));
+      }
+    },
+    [id],
+  );
 
   const carregar = useCallback(async () => {
     const numero = (pedido.current += 1);
@@ -232,7 +280,15 @@ export default function EventoChecklist({ hoje }) {
                 <h2 className="mb-2 text-lg font-bold">{g.entidade}</h2>
                 <ul className="flex flex-col gap-3">
                   {g.tarefas.map((t) => (
-                    <Tarefa key={t.id} tarefa={t} hoje={referencia} />
+                    <Tarefa
+                      key={t.id}
+                      tarefa={t}
+                      hoje={referencia}
+                      editavel={podeEditar(dados.perfis)}
+                      aGuardar={!!aGuardar[t.id]}
+                      erro={errosTarefa[t.id]}
+                      aoAlternar={alternar}
+                    />
                   ))}
                 </ul>
               </section>
