@@ -56,3 +56,10 @@ Modelos: a conversa principal fica em Sonnet. Opus só no `/planear-sprint` e em
 - Uma decisão mudou: `/mudar-decisao`. Não editar `docs/produto/` à mão sem registar a decisão.
 - O `.gitignore` já exclui `.claude/settings.local.json` (preferências pessoais) e `.env`.
 - Para mudar um modelo: editar o campo `model:` do agente ou da skill.
+
+## Seed local (dados de exemplo)
+Ordem, por esta ordem:
+1. `npx supabase db reset`: aplica as migrations e carrega `supabase/seed.sql`.
+2. `npm run seed:checklists`: gera a checklist da festa de 31 out (10 tarefas, 5 entidades) com o motor de licenciamento. É idempotente e precisa de `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no `.env`.
+
+O passo 2 existe porque as tarefas dependem do motor JS e não se podem gerar em SQL. Sem ele, a festa aparece "0 de 0 tratadas".

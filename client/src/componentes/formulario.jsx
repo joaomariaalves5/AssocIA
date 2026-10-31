@@ -105,4 +105,42 @@ export function Nota({ titulo, children }) {
   );
 }
 
+export function Caixa({ etiqueta, ...props }) {
+  const id = useId();
+  return (
+    <label
+      htmlFor={id}
+      className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border border-black/10 px-4 py-2 text-sm"
+    >
+      <input id={id} type="checkbox" className="h-5 w-5 accent-verde" {...props} />
+      <span>{etiqueta}</span>
+    </label>
+  );
+}
+
+export function AreaTexto({ etiqueta, erro, ...props }) {
+  const id = useId();
+  const idErro = `${id}-erro`;
+  return (
+    <div>
+      <label htmlFor={id} className="mb-2 block text-sm font-semibold">
+        {etiqueta}
+      </label>
+      <textarea
+        id={id}
+        rows={4}
+        aria-invalid={erro ? 'true' : undefined}
+        aria-describedby={erro ? idErro : undefined}
+        className={`w-full rounded-2xl border px-5 py-3 text-base ${erro ? 'border-perigo' : 'border-black/15'} ${FOCO}`}
+        {...props}
+      />
+      {erro && (
+        <p id={idErro} role="alert" className="mt-1.5 text-sm text-perigo">
+          {erro}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export const CLASSE_LIGACAO = `font-semibold text-verde underline-offset-2 hover:underline ${FOCO}`;

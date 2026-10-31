@@ -2,6 +2,7 @@ import express from 'express';
 import { exigirSessao } from './auth.js';
 import { criarRotasPainel } from './painel.js';
 import { criarRotasConvites, criarRotasConvitesPublicas } from './convites.js';
+import { criarRotasEventos } from './eventos.js';
 import { criarEnviadorResend } from './email.js';
 import { associacoesDoUtilizador, criarRotasAssociacoes } from './associacoes.js';
 
@@ -61,6 +62,8 @@ export function criarApp({
   app.use('/api', criarRotasAssociacoes(supabase));
   app.use('/api', criarRotasPainel(supabase));
   app.use('/api', criarRotasConvites(supabase, { enviarEmail, urlCliente }));
+
+  app.use('/api/eventos', criarRotasEventos(supabase));
 
   app.use((_req, res) => {
     res.status(404).json({ estado: 'erro', mensagem: 'Recurso não encontrado.' });
