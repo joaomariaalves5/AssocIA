@@ -48,6 +48,51 @@ export function montarEmailConvite({ associacao, convidadoPor, perfis, expiraEm,
   return { assunto, texto, html };
 }
 
+/** Assunto e corpo (texto e HTML) do alerta de prazo (B19), em português de Portugal. */
+export function montarEmailAlerta({ nome, associacao, tarefa, entidade, evento, eventoData, prazo, dias, link, fonte, dataVerificacao, aVerificar, enquadramentoAConfirmar, quemPerguntar }) {
+  const quando = dias === 1 ? 'Falta 1 dia' : `Faltam ${dias} dias`;
+  const dataPrazo = formatarData(prazo);
+  const assunto = `${quando}: ${tarefa} · ${evento}`;
+  const saudacao = nome ? `Olá ${String(nome).split(' ')[0]},` : 'Olá,';
+  const frase = `A tarefa "${tarefa}" do evento ${evento}${eventoData ? ` (${formatarData(eventoData)})` : ''} tem prazo a ${dataPrazo} (${quando.toLowerCase()}) e ainda não está tratada.`;
+  const linhaFonte = fonte
+    ? `Fonte: ${fonte}${dataVerificacao ? ` · verificada a ${formatarData(dataVerificacao)}` : ''}`
+    : null;
+  const avisos = [
+    ...(aVerificar ? ['A verificar'] : []),
+    ...(enquadramentoAConfirmar ? ['Enquadramento a confirmar'] : []),
+  ];
+  const linhaQuem = quemPerguntar ? `Quem perguntar: ${quemPerguntar}` : null;
+  const texto = [
+    saudacao,
+    '',
+    frase,
+    '',
+    `O quê: ${tarefa}`,
+    ...(entidade ? [`Onde: ${entidade}`] : []),
+    `Prazo: ${dataPrazo}`,
+    ...(linhaFonte ? [linhaFonte] : []),
+    ...avisos,
+    ...(enquadramentoAConfirmar && linhaQuem ? [linhaQuem] : []),
+    '',
+    `Abrir a checklist do evento: ${link}`,
+    '',
+    `Recebe este email porque tem o perfil Direção ou Colaborador na associação ${associacao}.`,
+  ].join('\n');
+  const html =
+    `<p>${escapar(saudacao)}</p>` +
+    `<p>${escapar(frase)}</p>` +
+    `<ul><li><strong>O quê:</strong> ${escapar(tarefa)}</li>` +
+    (entidade ? `<li><strong>Onde:</strong> ${escapar(entidade)}</li>` : '') +
+    `<li><strong>Prazo:</strong> ${escapar(dataPrazo)}</li></ul>` +
+    (linhaFonte ? `<p>${escapar(linhaFonte)}</p>` : '') +
+    avisos.map((a) => `<p><strong>${escapar(a)}</strong></p>`).join('') +
+    (enquadramentoAConfirmar && linhaQuem ? `<p>${escapar(linhaQuem)}</p>` : '') +
+    `<p><a href="${escapar(link)}">Abrir checklist</a></p>` +
+    `<p>Recebe este email porque tem o perfil Direção ou Colaborador na associação ${escapar(associacao)}.</p>`;
+  return { assunto, texto, html };
+}
+
 /**
  * Enviador de emails via API REST do Resend (sem dependências).
  * Lê RESEND_API_KEY e EMAIL_REMETENTE de process.env no momento do envio.

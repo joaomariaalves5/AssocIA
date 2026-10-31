@@ -26,7 +26,7 @@ Linguagens: JavaScript e SQL.
 - **Custo efetivo do MVP:** 0 €.
 
 ## Modelo de dados (entidades)
-Associação, plano, utilizador, perfil, sócio, quota, documento, proposta da IA, prazo, evento, tarefa da checklist, categoria de regra, regra de concelho, concelho, conta de câmara.
+Associação, plano, utilizador, perfil, sócio, quota, documento, proposta da IA, prazo, evento, tarefa da checklist, alerta enviado, categoria de regra, regra de concelho, concelho, conta de câmara.
 
 Cada entidade com dados de associação tem `associacao_id`. O desenho das tabelas é da responsabilidade de `dev-supabase`.
 
