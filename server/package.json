@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../.env src/index.js",
     "start": "node src/index.js",
+    "alertas": "node --env-file-if-exists=../.env src/tarefa-alertas.js",
     "test": "vitest run"
   },
   "dependencies": {
