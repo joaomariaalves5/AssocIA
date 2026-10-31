@@ -72,3 +72,15 @@ values (
   now() + interval '7 days', '11111111-1111-4111-8111-111111111101'
 )
 on conflict (id) do nothing;
+
+-- Evento de exemplo (AS-8): festa com 3 DJs no Mercado Municipal do Sardoal. Caso de referência do motor.
+-- As tarefas da checklist não entram nesta seed: gera-as `npm run seed:checklists` (motor JS), depois do reset.
+insert into public.evento (id, associacao_id, tipo, nome, local, concelho_id, inicio, fim, hora_inicio, hora_fim, lotacao, inclui, criado_por)
+select '77777777-7777-4777-8777-777777777701', '22222222-2222-4222-8222-222222222201',
+       'festa_baile_musica', 'Festa com 3 DJs', 'Mercado Municipal do Sardoal', c.id,
+       date '2026-10-31', date '2026-11-01', time '22:00', time '04:00', 300,
+       '{"musica_gravada": true, "musica_ao_vivo": false, "venda_bebidas": true, "espaco_municipal": true}'::jsonb,
+       '11111111-1111-4111-8111-111111111101'
+from public.concelho c
+where c.nome = 'Sardoal' and c.distrito = 'Santarém'
+on conflict (id) do nothing;
