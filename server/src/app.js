@@ -10,6 +10,7 @@ export function criarApp({
   supabase,
   enviarEmail = criarEnviadorResend(),
   urlCliente = () => process.env.URL_CLIENTE,
+  hoje,
 } = {}) {
   const app = express();
   app.use(express.json());
@@ -60,7 +61,7 @@ export function criarApp({
   });
 
   app.use('/api', criarRotasAssociacoes(supabase));
-  app.use('/api', criarRotasPainel(supabase));
+  app.use('/api', criarRotasPainel(supabase, hoje ? { hoje } : undefined));
   app.use('/api', criarRotasConvites(supabase, { enviarEmail, urlCliente }));
 
   app.use('/api/eventos', criarRotasEventos(supabase));

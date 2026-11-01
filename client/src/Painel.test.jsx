@@ -73,6 +73,9 @@ function simular(respostaPainel) {
   const f = vi.fn(async (url) => {
     if (url === '/api/eu') return resposta(EU);
     if (url === '/api/painel') return respostaPainel;
+    if (url === '/api/painel/eventos') {
+      return resposta({ proximos_eventos: [], tarefas_urgentes: [], proximos_prazos: [], contadores: {} });
+    }
     throw new Error(`pedido inesperado ${url}`);
   });
   vi.stubGlobal('fetch', f);
