@@ -1,4 +1,5 @@
 import { usePainel } from '../auth/PainelContext.jsx';
+import PainelEventos from '../componentes/PainelEventos.jsx';
 import { formatarData } from '../registo/datas.js';
 import { perfisParaMostrar, tituloDoPainel } from '../navegacao/perfis.js';
 
@@ -30,6 +31,7 @@ export default function Inicio() {
           ))}
         </ul>
       </div>
+      {(dados.painel === 'direcao' || dados.painel === 'colaborador') && <PainelEventos />}
     </section>
   );
 }
