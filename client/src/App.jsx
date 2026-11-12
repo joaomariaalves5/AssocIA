@@ -19,6 +19,8 @@ import EventoFormulario from './paginas/EventoFormulario.jsx';
 import Eventos from './paginas/Eventos.jsx';
 import Entrar from './paginas/Entrar.jsx';
 import Inicio from './paginas/Inicio.jsx';
+import SocioFicha from './paginas/SocioFicha.jsx';
+import Socios from './paginas/Socios.jsx';
 import PaginaItem from './paginas/PaginaItem.jsx';
 import NovaPassword from './paginas/NovaPassword.jsx';
 import RecuperarPassword from './paginas/RecuperarPassword.jsx';
@@ -52,6 +54,9 @@ export default function App() {
                 <Route path="/eventos/:id" element={<EventoChecklist />} />
                 <Route path="/eventos/:id/editar" element={<EventoFormulario modo="editar" />} />
                 <Route path="/calendario" element={<Calendario />} />
+                <Route path="/socios" element={<Socios />} />
+                <Route path="/socios/novo" element={<SocioFicha modo="novo" />} />
+                <Route path="/socios/:id" element={<SocioFicha />} />
                 <Route path="/:chave" element={<PaginaItem />} />
               </Route>
             </Route>

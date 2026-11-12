@@ -5,7 +5,7 @@ Atualizado: 2026-11-12
 ## Sprint atual
 Sprint 3 (12 a 25 nov 2026): documentos com IA, calendário, sócios e quotas. Detalhe em `docs/sprints/sprint-3.md`.
 Sprints 1 (base da plataforma, `docs/sprints/sprint-1.md`) e 2 (eventos, checklist e alertas, `docs/sprints/sprint-2.md`) concluídos.
-Próximo passo: `/desenvolver AS-18`.
+Próximo passo: `/desenvolver AS-19`.
 
 Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcionalidades principais e os alertas. Stripe, convocatórias, burocracias, câmara, administração e telemóvel ficam para fev–mai 2027. De 26 nov a 11 dez fica uma reserva para acabamentos e para ensaiar a demonstração. A quota cobra-se por mandato (ver `sprint-3.md`).
 
@@ -29,7 +29,7 @@ Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcional
 | AS-15 | Confirmar, editar ou rejeitar propostas (B5) | 3 | Feito |
 | AS-16 | Calendário (B4) | 3 | Feito |
 | AS-17 | Alertas dos prazos confirmados | 3 | Feito |
-| AS-18 | Sócios: lista e ficha (B9, B10) | 3 | Por fazer |
+| AS-18 | Sócios: lista e ficha (B9, B10) | 3 | Feito |
 | AS-19 | Registar quotas por mandato (B11) | 3 | Por fazer |
 | AS-20 | Lembrete de quota em atraso (opcional) | 3 | Por fazer |
 
@@ -42,5 +42,7 @@ AS-15: testada com Supabase simulado e Postgres local nos testes RLS (`server/te
 AS-16: calendário com os prazos dos documentos e dos eventos. Filtro por perfil no servidor: Direção vê tudo, Mesa da AG vê documentos, Colaborador vê eventos. A distinção AG/legal dos prazos de documentos fica para a AS-17 (usa `documento.tipo`). Falha anterior e não relacionada em `server/test/ia-leitura.test.js:288` (fixture `tests/fixtures/ata-ficticia.txt` com CRLF no Windows) por resolver. Ecrã não verificado no browser. Não bloqueantes da revisão: título do mês com `capitalize` ("Novembro De 2026"); papéis ARIA da grelha sem `role="row"`; filtro de datas feito em memória em `calendario.js`; teste "abre o evento" fraco; mês inicial pelo relógio do browser; cores de atrasado e urgente semelhantes.
 
 AS-17: alertas por email 30, 15 e 7 dias antes dos prazos confirmados dos documentos (B19), só para a Mesa da AG (`ata_ag` = prazo da AG). Idempotência com a tabela nova `alerta_prazo_documento_enviado`. Testes: alertas 35 e RLS 21 a passar; build OK. Falha anterior e não relacionada em `server/test/ia-leitura.test.js:288` mantém-se. Não bloqueantes da revisão: RLS da tabela nova usa `pode_ver_eventos` em vez de `pode_ver_documentos`; falta FK composta `associacao_id`/`prazo_documento_id`; rótulos dos tipos de documento duplicados em `email.js`; falha na leitura de `prazo_documento` trava os alertas da checklist; `docs/produto/fluxos.md:13` desatualizado.
+
+AS-18: sócios com lista (B9, pesquisa e filtro "com direito a voto") e ficha (B10, estado da quota do mandato atual). Direção cria e edita; Mesa da AG e Colaborador só leem (403 testado). Tabela mínima `pagamento_quota` criada na AS-18; o registo de pagamentos é da AS-19, que terá de validar `acesso_financas` na API. `data_entrada` é obrigatória; sócio nunca se apaga, só fica inativo. Colaborador lê sempre; a opção "Colaboradores podem ver os sócios" fica para depois. Testes: client 183/183; server 528/529, com a falha anterior em `server/test/ia-leitura.test.js` (já existe em master, anterior à AS-18). Ecrãs não verificados no browser. Não bloqueantes da revisão: pesquisa sem espera entre teclas; `formatarMoeda` a mover para módulo partilhado na AS-19; pesquisa por número só exata.
 
 Atualizado pelo `escriba` em cada `/concluir`.
