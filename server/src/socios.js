@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { exigirMembro, exigirPerfil } from './permissoes.js';
+import { mandatoAtual as mandatoDe, pagamentosDoMandato as pagamentosDe, quotaEmDia as emDia, comVoto } from './quota-calculo.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -102,27 +103,8 @@ export function criarRotasSocios(supabase) {
   const ver = exigirPerfil('direcao', 'mesa_ag', 'colaborador');
   const escrever = exigirPerfil('direcao');
 
-  async function mandatoAtual(assocId) {
-    const { data, error } = await supabase
-      .from('associacao')
-      .select('inicio_mandato, fim_mandato')
-      .eq('id', assocId)
-      .maybeSingle();
-    if (error) throw error;
-    return { inicio: data?.inicio_mandato ?? null, fim: data?.fim_mandato ?? null };
-  }
-
-  /** Pagamentos do mandato atual, por socio_id. Sem início de mandato, ninguém conta como pago. */
-  async function pagamentosDoMandato(assocId, inicio) {
-    if (!inicio) return new Map();
-    const { data, error } = await supabase
-      .from('pagamento_quota')
-      .select('socio_id, valor, data_pagamento')
-      .eq('associacao_id', assocId)
-      .eq('inicio_mandato', inicio);
-    if (error) throw error;
-    return new Map((data ?? []).map((p) => [p.socio_id, p]));
-  }
+  const mandatoAtual = (assocId) => mandatoDe(supabase, assocId);
+  const pagamentosDoMandato = (assocId, inicio) => pagamentosDe(supabase, assocId, inicio);
 
   async function lerSocio(assocId, id) {
     const { data, error } = await supabase
@@ -176,8 +158,7 @@ export function criarRotasSocios(supabase) {
 
       let socios = (data ?? [])
         .map((s) => {
-          const quotaEmDia = pagos.has(s.id);
-          return { ...socioPublico(s), quota_em_dia: quotaEmDia, com_voto: s.estado === 'ativo' && quotaEmDia };
+          return { ...socioPublico(s), quota_em_dia: emDia(s.id, pagos), com_voto: comVoto(s, pagos) };
         })
         .sort((a, b) => a.numero - b.numero);
 
@@ -202,11 +183,12 @@ export function criarRotasSocios(supabase) {
       if (!s) return erro(res, 404, MSG.inexistente, 'socio_nao_encontrado');
 
       const { inicio, fim } = await mandatoAtual(assocId);
+      const pagos = await pagamentosDoMandato(assocId, inicio);
       let quota;
       if (!inicio) {
         quota = { mandato: null, paga: false, valor: null, data_pagamento: null };
       } else {
-        const p = (await pagamentosDoMandato(assocId, inicio)).get(s.id);
+        const p = pagos.get(s.id);
         quota = {
           mandato: { inicio, fim },
           paga: Boolean(p),
@@ -215,7 +197,7 @@ export function criarRotasSocios(supabase) {
         };
       }
       return res.json({
-        socio: { ...socioPublico(s), com_voto: s.estado === 'ativo' && quota.paga },
+        socio: { ...socioPublico(s), com_voto: comVoto(s, pagos) },
         quota,
       });
     } catch (e) {

@@ -96,3 +96,16 @@ export function exigirAdminConta(req, res, next) {
   }
   return next();
 }
+
+/**
+ * Exige perfil Direção com acesso a finanças (a montar depois de exigirMembro).
+ * Registar quotas e editar o mandato e o valor da quota é só deste perfil.
+ */
+export function exigirFinancas(req, res, next) {
+  if (!req.membro?.perfis.includes('direcao') || !req.membro.acesso_financas) {
+    return res
+      .status(403)
+      .json({ estado: 'erro', mensagem: 'Não tem permissão para esta ação.', codigo: 'sem_permissao' });
+  }
+  return next();
+}
