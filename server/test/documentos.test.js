@@ -79,6 +79,7 @@ function reiniciar() {
       { id: U.carla.id, nome: 'Carla Dias' },
     ],
     documento: [],
+    proposta_prazo: [],
   };
 }
 

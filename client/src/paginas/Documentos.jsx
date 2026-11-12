@@ -8,6 +8,7 @@ import { formatarData } from '../registo/datas.js';
 const FOCO = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde';
 
 const MSG_SEM_PERMISSAO = 'Não tem permissão para ver os documentos.';
+const MSG_LEITURA_FALHOU = 'Não foi possível ler o documento.';
 
 export function tamanhoLegivel(bytes) {
   const n = Number(bytes) || 0;
@@ -62,7 +63,67 @@ function SemPermissao() {
   );
 }
 
-function LinhaDocumento({ documento, aAbrir, onAbrir }) {
+function podeLer(documento, perfis, utilizadorId) {
+  if (documento.estado_leitura === 'lido') return false;
+  if (perfis.includes('direcao')) return true;
+  return perfis.includes('mesa_ag') && !!utilizadorId && documento.carregado_por === utilizadorId;
+}
+
+function Proposta({ proposta }) {
+  return (
+    <li className="rounded-2xl border border-black/10 p-4">
+      <p className="mb-2 inline-block rounded-full bg-verde-claro px-3 py-1 text-xs font-semibold text-verde">
+        Proposta da IA
+      </p>
+      <p className="font-semibold">{proposta.descricao}</p>
+      <p className="text-sm text-cinza">
+        {formatarData(proposta.data)}
+        {proposta.inferida && (
+          <span className="ml-2 rounded-full bg-perigo/10 px-2 py-0.5 text-xs font-semibold text-perigo">
+            verifique
+          </span>
+        )}
+      </p>
+      <blockquote className="mt-3 border-l-4 border-verde bg-fundo px-4 py-3 text-base text-texto">
+        <p className="mb-1 text-xs font-semibold text-cinza">Trecho de origem</p>
+        {`“${proposta.trecho_origem}”`}
+      </blockquote>
+    </li>
+  );
+}
+
+function PropostasDoDocumento({ documento, leitura, propostas }) {
+  const nome = documento.titulo || documento.nome_ficheiro;
+  const falhou = leitura?.fase === 'erro' || (!leitura && documento.estado_leitura === 'falhou');
+  let corpo = null;
+  if (falhou) {
+    corpo = (
+      <div role="alert" className="rounded-2xl bg-perigo/10 px-4 py-3 text-sm text-perigo">
+        <p>{MSG_LEITURA_FALHOU}</p>
+        {leitura?.mensagem && <p>{leitura.mensagem}</p>}
+      </div>
+    );
+  } else if (propostas?.length) {
+    corpo = (
+      <ul className="flex flex-col gap-3">
+        {propostas.map((p) => (
+          <Proposta key={p.id} proposta={p} />
+        ))}
+      </ul>
+    );
+  } else if (documento.estado_leitura === 'lido' && propostas && propostas.length === 0) {
+    corpo = <Nota>A IA não encontrou prazos neste documento.</Nota>;
+  }
+  if (!corpo) return null;
+  return (
+    <div className="mb-5">
+      <h3 className="mb-2 text-base font-bold">{nome}</h3>
+      {corpo}
+    </div>
+  );
+}
+
+function LinhaDocumento({ documento, aAbrir, onAbrir, mostrarLer, aLer, onLer }) {
   const perfil = documento.carregado_perfil_rotulo;
   const quem = documento.carregado_por_nome
     ? `Carregado por ${documento.carregado_por_nome}`
@@ -81,15 +142,28 @@ function LinhaDocumento({ documento, aAbrir, onAbrir }) {
           {perfil ? ` (${perfil})` : ''} · {formatarData(documento.carregado_em, { comAno: false })}
         </p>
       </div>
-      <button
-        type="button"
-        disabled={aAbrir}
-        onClick={() => onAbrir(documento)}
-        aria-label={`Abrir ${documento.titulo || documento.nome_ficheiro}`}
-        className={`h-10 rounded-full border border-black/15 px-5 text-sm font-semibold disabled:opacity-50 ${FOCO}`}
-      >
-        Abrir
-      </button>
+      <div className="flex items-center gap-2">
+        {mostrarLer && (
+          <button
+            type="button"
+            disabled={aLer}
+            onClick={() => onLer(documento)}
+            aria-label={`${aLer ? 'A ler' : 'Ler com IA'} ${documento.titulo || documento.nome_ficheiro}`}
+            className={`h-10 rounded-full bg-texto px-5 text-sm font-semibold text-white disabled:opacity-50 ${FOCO}`}
+          >
+            {aLer ? 'A ler…' : 'Ler com IA'}
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={aAbrir}
+          onClick={() => onAbrir(documento)}
+          aria-label={`Abrir ${documento.titulo || documento.nome_ficheiro}`}
+          className={`h-10 rounded-full border border-black/15 px-5 text-sm font-semibold disabled:opacity-50 ${FOCO}`}
+        >
+          Abrir
+        </button>
+      </div>
     </li>
   );
 }
@@ -110,6 +184,13 @@ export default function Documentos() {
   const [erroFicheiro, setErroFicheiro] = useState('');
   const [confirmacao, setConfirmacao] = useState('');
   const [aAbrirId, setAAbrirId] = useState(null);
+  const [leituras, setLeituras] = useState({});
+  const [propostas, setPropostas] = useState({});
+  const aLerRef = useRef(new Set());
+  const pedidasRef = useRef(new Set());
+  const perfis = dados.perfis ?? [];
+  const veIA = perfis.includes('direcao') || perfis.includes('mesa_ag');
+  const utilizadorId = dados.utilizador?.id;
 
   const carregar = useCallback(async () => {
     const numero = (pedido.current += 1);
@@ -172,6 +253,53 @@ export default function Documentos() {
       setErroEnvio(mensagemDeErro(erro));
     } finally {
       setAEnviar(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!veIA || estado.fase !== 'ok') return;
+    estado.documentos.forEach(async (d) => {
+      if (d.estado_leitura !== 'lido' || !(d.total_propostas > 0) || pedidasRef.current.has(d.id)) return;
+      pedidasRef.current.add(d.id);
+      try {
+        const resposta = await apiFetch(`/api/documentos/${encodeURIComponent(d.id)}/propostas`);
+        const corpo = await resposta.json().catch(() => ({}));
+        setPropostas((p) => ({ ...p, [d.id]: corpo.propostas ?? [] }));
+      } catch {
+        // 403 ou falha de rede: o ecrã continua sem as propostas deste documento.
+      }
+    });
+  }, [estado.documentos, estado.fase, veIA]);
+
+  async function ler(documento) {
+    if (aLerRef.current.has(documento.id)) return;
+    aLerRef.current.add(documento.id);
+    setLeituras((l) => ({ ...l, [documento.id]: { fase: 'a_ler' } }));
+    try {
+      const resposta = await apiFetch(`/api/documentos/${encodeURIComponent(documento.id)}/ler`, { method: 'POST' });
+      const corpo = await resposta.json().catch(() => ({}));
+      const novas = corpo.propostas ?? [];
+      pedidasRef.current.add(documento.id);
+      setPropostas((p) => ({ ...p, [documento.id]: novas }));
+      setLeituras((l) => ({ ...l, [documento.id]: { fase: 'ok' } }));
+      setEstado((e) => ({
+        ...e,
+        documentos: e.documentos.map((d) =>
+          d.id === documento.id ? { ...d, estado_leitura: 'lido', total_propostas: novas.length } : d,
+        ),
+      }));
+    } catch (erro) {
+      if (erro instanceof NaoAutorizado) return;
+      const mensagem = erro instanceof ErroApi && erro.corpo?.codigo === 'sem_texto' ? erro.message : '';
+      setLeituras((l) => ({ ...l, [documento.id]: { fase: 'erro', mensagem } }));
+      if (!(erro instanceof ErroApi && (erro.status === 409 || erro.status === 403))) {
+        setEstado((e) => ({
+          ...e,
+          documentos: e.documentos.map((d) => (d.id === documento.id ? { ...d, estado_leitura: 'falhou' } : d)),
+        }));
+      }
+    } finally {
+      aLerRef.current.delete(documento.id);
     }
   }
 
@@ -273,15 +401,28 @@ export default function Documentos() {
                   documento={d}
                   aAbrir={aAbrirId === d.id}
                   onAbrir={abrir}
+                  mostrarLer={veIA && podeLer(d, perfis, utilizadorId)}
+                  aLer={leituras[d.id]?.fase === 'a_ler'}
+                  onLer={ler}
                 />
               ))}
             </ul>
           )}
 
-          <div className="mt-8" aria-disabled="true">
-            <h2 className="mb-2 text-lg font-bold text-cinza">Propostas da IA</h2>
-            <Nota>As propostas da IA aparecem aqui quando carregar uma ata.</Nota>
-          </div>
+          {veIA && (
+            <section className="mt-8" aria-labelledby="propostas-ia">
+              <h2 id="propostas-ia" className="mb-1 text-lg font-bold">
+                Propostas da IA
+              </h2>
+              <p className="mb-4 text-sm text-cinza">Use apenas documentos fictícios ou sem dados pessoais.</p>
+              <p role="status" aria-live="polite" className="mb-3 text-sm text-cinza">
+                {Object.values(leituras).some((l) => l.fase === 'a_ler') ? 'A ler…' : ''}
+              </p>
+              {estado.documentos.map((d) => (
+                <PropostasDoDocumento key={d.id} documento={d} leitura={leituras[d.id]} propostas={propostas[d.id]} />
+              ))}
+            </section>
+          )}
         </>
       )}
     </section>

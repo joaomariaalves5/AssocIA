@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import multer from 'multer';
 import { exigirMembro, exigirPerfil } from './permissoes.js';
+import { hojeEmPortugal } from './urgencia.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -77,7 +78,30 @@ const MSG = {
   titulo: `O título deve ter no máximo ${TITULO_MAXIMO} carateres.`,
   inexistente: 'Este documento não existe.',
   falhaCarregar: 'Não foi possível carregar o documento. Tente novamente.',
+  semPermissaoLer: 'Só pode ler os documentos que carregou.',
+  jaLido: 'Este documento já foi lido.',
+  falhaLeitura: 'Não foi possível ler o documento.',
 };
+
+const ESTADO_POR_CODIGO_LEITURA = {
+  sem_texto: 422,
+  formato_invalido: 422,
+  gemini_falhou: 502,
+  resposta_invalida: 502,
+};
+const MSG_SEM_TEXTO =
+  'Não foi possível ler o documento: não tem texto selecionável. Os PDF digitalizados (imagens) não são suportados.';
+
+/** Leitor por defeito: carrega server/ia e o cliente Gemini só no primeiro uso. */
+function leitorPorDefeito() {
+  let modulo;
+  let gemini;
+  return async (args) => {
+    modulo ??= await import('../ia/index.js');
+    gemini ??= modulo.criarGeminiPorAmbiente();
+    return modulo.lerDocumento({ ...args, gemini: args.gemini ?? gemini });
+  };
+}
 
 const erro = (res, estado, mensagem, codigo, extra = {}) =>
   res.status(estado).json({ estado: 'erro', mensagem, codigo, ...extra });
@@ -114,9 +138,9 @@ function nomeLimpo(original) {
 
 const semExtensao = (nome) => nome.replace(/\.[^.]*$/, '');
 
-const CAMPOS = 'id, tipo, titulo, nome_ficheiro, formato, tamanho_bytes, carregado_por, carregado_perfil, carregado_em';
+const CAMPOS = 'id, tipo, titulo, nome_ficheiro, formato, tamanho_bytes, carregado_por, carregado_perfil, carregado_em, estado_leitura, leitura_em';
 
-function documentoPublico(d, nomes = new Map()) {
+function documentoPublico(d, nomes = new Map(), totais = new Map()) {
   return {
     id: d.id,
     tipo: d.tipo,
@@ -130,10 +154,29 @@ function documentoPublico(d, nomes = new Map()) {
     carregado_perfil: d.carregado_perfil ?? null,
     carregado_perfil_rotulo: ROTULO_PERFIL[d.carregado_perfil] ?? null,
     carregado_em: d.carregado_em,
+    estado_leitura: d.estado_leitura ?? 'por_ler',
+    leitura_em: d.leitura_em ?? null,
+    total_propostas: totais.get(d.id) ?? 0,
   };
 }
 
-export function criarRotasDocumentos(supabase) {
+const CAMPOS_PROPOSTA = 'id, documento_id, descricao, data, trecho_origem, inferida, estado, criado_em';
+
+function propostaPublica(p) {
+  return {
+    id: p.id,
+    documento_id: p.documento_id,
+    descricao: p.descricao,
+    data: p.data,
+    trecho_origem: p.trecho_origem,
+    inferida: Boolean(p.inferida),
+    estado: p.estado,
+    criado_em: p.criado_em ?? null,
+  };
+}
+
+export function criarRotasDocumentos(supabase, { lerDocumento, gemini, hoje = () => hojeEmPortugal() } = {}) {
+  const ler = lerDocumento ?? leitorPorDefeito();
   const router = Router();
   const membro = exigirMembro(supabase);
   const acesso = exigirPerfil('direcao', 'mesa_ag');
@@ -148,6 +191,43 @@ export function criarRotasDocumentos(supabase) {
     const { data, error } = await supabase.from('utilizador').select('id, nome').in('id', unicos);
     if (error) throw error;
     return new Map((data ?? []).map((u) => [u.id, u.nome]));
+  }
+
+  async function contarPropostas(ids) {
+    const totais = new Map();
+    if (ids.length === 0) return totais;
+    const { data, error } = await supabase.from('proposta_prazo').select('documento_id').in('documento_id', ids);
+    if (error) throw error;
+    for (const p of data ?? []) totais.set(p.documento_id, (totais.get(p.documento_id) ?? 0) + 1);
+    return totais;
+  }
+
+  /**
+   * Carrega o documento da associação do utilizador e aplica a regra de acesso à leitura:
+   * Direção qualquer um; Mesa da AG só os que carregou. Responde e devolve null se não houver acesso.
+   */
+  async function documentoParaLeitura(req, res) {
+    if (!UUID.test(req.params.id)) {
+      erro(res, 404, MSG.inexistente, 'documento_nao_encontrado');
+      return null;
+    }
+    const { data: doc, error } = await supabase
+      .from('documento')
+      .select('id, tipo, caminho, formato, carregado_por, estado_leitura')
+      .eq('id', req.params.id.toLowerCase())
+      .eq('associacao_id', req.membro.associacaoId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!doc) {
+      erro(res, 404, MSG.inexistente, 'documento_nao_encontrado');
+      return null;
+    }
+    const eDirecao = req.membro.perfis.includes('direcao');
+    if (!eDirecao && doc.carregado_por !== req.utilizador.id) {
+      erro(res, 403, MSG.semPermissaoLer, 'sem_permissao');
+      return null;
+    }
+    return doc;
   }
 
   function receber(req, res, next) {
@@ -247,14 +327,86 @@ export function criarRotasDocumentos(supabase) {
       if (error) throw error;
       const linhas = data ?? [];
       const nomes = await lerNomes(linhas.map((d) => d.carregado_por));
+      const totais = await contarPropostas(linhas.map((d) => d.id));
       return res.json({
-        documentos: linhas.map((d) => documentoPublico(d, nomes)),
+        documentos: linhas.map((d) => documentoPublico(d, nomes, totais)),
         tipos: tiposPermitidos(req.membro.perfis),
         limites: {
           tamanho_maximo_bytes: TAMANHO_MAXIMO,
           formatos: Object.entries(FORMATOS).map(([extensao, f]) => ({ extensao, rotulo: f.rotulo })),
           titulo_maximo: TITULO_MAXIMO,
         },
+      });
+    } catch (e) {
+      return next(e);
+    }
+  });
+
+  router.post('/:id/ler', membro, acesso, async (req, res, next) => {
+    let doc;
+    try {
+      doc = await documentoParaLeitura(req, res);
+      if (!doc) return undefined;
+      if (doc.estado_leitura === 'lido') return erro(res, 409, MSG.jaLido, 'documento_ja_lido');
+    } catch (e) {
+      return next(e);
+    }
+    try {
+      const { data: ficheiro, error: eDown } = await supabase.storage.from(BUCKET).download(doc.caminho);
+      if (eDown || !ficheiro) throw eDown ?? new Error('sem ficheiro');
+      const buffer = Buffer.from(await ficheiro.arrayBuffer());
+      const formato = detetarFormato(buffer) ?? doc.formato;
+      const propostas = await ler({ buffer, formato, tipo: doc.tipo, hoje: hoje(), gemini });
+      const { error: eRpc } = await supabase.rpc('substituir_propostas_documento', {
+        p_documento: doc.id,
+        p_propostas: propostas,
+      });
+      if (eRpc) throw eRpc;
+      const { data, error: eLer } = await supabase
+        .from('proposta_prazo')
+        .select(CAMPOS_PROPOSTA)
+        .eq('documento_id', doc.id)
+        .order('data', { ascending: true });
+      if (eLer) throw eLer;
+      return res.json({
+        estado: 'ok',
+        documento_id: doc.id,
+        estado_leitura: 'lido',
+        propostas: (data ?? []).map(propostaPublica),
+      });
+    } catch (e) {
+      try {
+        await supabase
+          .from('documento')
+          .update({ estado_leitura: 'falhou', leitura_em: new Date().toISOString() })
+          .eq('id', doc.id)
+          .eq('associacao_id', req.membro.associacaoId);
+      } catch {
+        /* melhor esforço */
+      }
+      const estado = ESTADO_POR_CODIGO_LEITURA[e?.codigo];
+      if (!estado) return erro(res, 500, MSG.falhaLeitura, 'leitura_falhou');
+      const mensagem =
+        e.codigo === 'sem_texto' ? MSG_SEM_TEXTO : typeof e.message === 'string' && e.message ? e.message : MSG.falhaLeitura;
+      return erro(res, estado, mensagem, e.codigo);
+    }
+  });
+
+  router.get('/:id/propostas', membro, acesso, async (req, res, next) => {
+    try {
+      const doc = await documentoParaLeitura(req, res);
+      if (!doc) return undefined;
+      const { data, error } = await supabase
+        .from('proposta_prazo')
+        .select(CAMPOS_PROPOSTA)
+        .eq('documento_id', doc.id)
+        .eq('associacao_id', req.membro.associacaoId)
+        .order('data', { ascending: true });
+      if (error) throw error;
+      return res.json({
+        documento_id: doc.id,
+        estado_leitura: doc.estado_leitura,
+        propostas: (data ?? []).map(propostaPublica),
       });
     } catch (e) {
       return next(e);
