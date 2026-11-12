@@ -37,7 +37,7 @@ function valorValido(v) {
   return (
     typeof v === 'number' &&
     Number.isFinite(v) &&
-    v >= 0 &&
+    v > 0 &&
     v <= VALOR_MAXIMO &&
     Math.abs(v * 100 - Math.round(v * 100)) < 1e-6
   );
@@ -52,7 +52,7 @@ export function validarMandato(corpo) {
     campos.fim_mandato = 'A data de fim tem de ser depois da data de início.';
   }
   if (!valorValido(corpo.valor_quota)) {
-    campos.valor_quota = 'Indique um valor igual ou superior a 0,00 €, com no máximo duas casas decimais.';
+    campos.valor_quota = 'Indique um valor superior a 0,00 €, com no máximo duas casas decimais.';
   }
   if (Object.keys(campos).length > 0) return { campos };
   return {

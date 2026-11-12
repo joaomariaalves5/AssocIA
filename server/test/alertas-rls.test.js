@@ -4,6 +4,7 @@ import { prepararBd } from './ajuda/bd.js';
 
 const INES = '11111111-1111-4111-8111-111111111101'; // Direção
 const MESA = '11111111-1111-4111-8111-111111111104'; // Mesa da AG
+const COLAB = '11111111-1111-4111-8111-111111111105'; // Colaborador
 const ESTIMULO = '22222222-2222-4222-8222-222222222201';
 const OUTRA = '22222222-2222-4222-8222-222222222202';
 const OUTRO_UTIL = '11111111-1111-4111-8111-111111111199';
@@ -188,8 +189,16 @@ describe('alerta_prazo_documento_enviado: isolamento por associação', () => {
     });
   });
 
-  it('a Mesa da AG não vê o registo de alertas', async () => {
+  it('a Mesa da AG, que recebe estes alertas, vê os da sua associação', async () => {
     await comoUtilizador(MESA, async (q) => {
+      const r = (await q('select associacao_id from public.alerta_prazo_documento_enviado')).rows;
+      expect(r).toHaveLength(1);
+      expect(r[0].associacao_id).toBe(ESTIMULO);
+    });
+  });
+
+  it('o Colaborador não vê o registo de alertas dos documentos', async () => {
+    await comoUtilizador(COLAB, async (q) => {
       expect((await q('select 1 from public.alerta_prazo_documento_enviado')).rows).toHaveLength(0);
     });
   });
@@ -243,4 +252,6 @@ describe('alerta_prazo_documento_enviado: constraints', () => {
     }
   });
   it('antecedência fora de 30/15/7 é rejeitada', () => rejeita([ESTIMULO, prazoEst, INES, 10], /check constraint/));
+  it('o alerta e o prazo têm de ser da mesma associação', () =>
+    rejeita([OUTRA, prazoEst, OUTRO_UTIL, 15], /foreign key/));
 });

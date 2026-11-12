@@ -26,6 +26,8 @@ const MENU_COM = [
 ];
 const MENU_SEM = [{ chave: 'painel', rotulo: 'Painel', estado: 'ativo', acesso: 'total' }];
 
+const ROTULOS = { direcao: 'Direção', mesa_ag: 'Mesa da AG', colaborador: 'Colaborador' };
+
 function painel(perfil, menu) {
   return {
     associacao: ASSOCIACAO,
@@ -33,7 +35,7 @@ function painel(perfil, menu) {
     perfis: [perfil],
     painel: perfil,
     painel_titulo: 'Painel',
-    perfis_detalhe: [{ chave: perfil, rotulo: perfil }],
+    perfis_detalhe: [{ chave: perfil, rotulo: ROTULOS[perfil] }],
     menu,
   };
 }
@@ -375,12 +377,24 @@ describe('B5 decidir propostas', () => {
     const mock = simular(
       base({
         'POST /api/documentos/d1/propostas/p1/confirmar': () =>
-          resp({ prazo: { id: 'z1', descricao: 'Entregar o RCBE', data: '2026-12-31' }, proposta: {} }, 201),
+          resp(
+            {
+              prazo: {
+                id: 'z1',
+                descricao: 'Entregar o RCBE',
+                data: '2026-12-31',
+                confirmado_por_nome: 'Inês Martins',
+                confirmado_perfil_rotulo: 'Direção',
+              },
+              proposta: {},
+            },
+            201,
+          ),
       }),
     );
     await abrir();
     await userEvent.click(await screen.findByRole('button', { name: 'Confirmar Entregar o RCBE' }));
-    expect(await screen.findByText(/confirmado por Inês Martins \(direcao\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/confirmado por Inês Martins \(Direção\)/)).toBeInTheDocument();
     expect(screen.getByText(/31 dez 2026\) confirmado/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Confirmar Entregar o RCBE' })).not.toBeInTheDocument();
     expect(screen.getByText('Renovar o seguro')).toBeInTheDocument();
@@ -388,10 +402,12 @@ describe('B5 decidir propostas', () => {
   });
 
   it('rejeitar tira a proposta da lista e mostra a confirmação', async () => {
-    simular(base({ 'POST /api/documentos/d1/propostas/p2/rejeitar': () => resp({ proposta: {} }) }));
+    simular(base({ 'POST /api/documentos/d1/propostas/p2/rejeitar': () =>
+          resp({ proposta: { decidido_por_nome: 'Inês Martins', decidido_perfil_rotulo: 'Direção' } }),
+      }));
     await abrir();
     await userEvent.click(await screen.findByRole('button', { name: 'Rejeitar Renovar o seguro' }));
-    expect(await screen.findByText(/Proposta "Renovar o seguro" rejeitada por Inês Martins/)).toBeInTheDocument();
+    expect(await screen.findByText(/Proposta "Renovar o seguro" rejeitada por Inês Martins \(Direção\)/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Rejeitar Renovar o seguro' })).not.toBeInTheDocument();
     expect(screen.getByText('Entregar o RCBE')).toBeInTheDocument();
   });

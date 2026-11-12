@@ -448,12 +448,22 @@ export default function Documentos() {
     });
   }, [estado.documentos, estado.fase, veIA]);
 
-  function quemDecidiu() {
-    const chave = perfis.includes('direcao') ? 'direcao' : 'mesa_ag';
-    const rotulo = dados.perfis_detalhe?.find((p) => p.chave === chave)?.rotulo;
-    const nome = dados.utilizador?.nome;
+  // Quem decidiu vem sempre da resposta do servidor (nome e rótulo do perfil gravados).
+  function quemDecidiu(nome, rotulo) {
     if (!nome) return '';
     return rotulo ? `${nome} (${rotulo})` : nome;
+  }
+
+  // Mantém o contador de pendentes do documento igual à lista mostrada.
+  function definirTotal(documentoId, total) {
+    setEstado((e) => ({
+      ...e,
+      documentos: (e.documentos ?? []).map((d) =>
+        d.id === documentoId
+          ? { ...d, total_propostas: typeof total === 'function' ? total(d.total_propostas ?? 0) : total }
+          : d,
+      ),
+    }));
   }
 
   function avisar(documentoId, tipo, texto) {
@@ -464,7 +474,9 @@ export default function Documentos() {
     try {
       const resposta = await apiFetch(`/api/documentos/${encodeURIComponent(documentoId)}/propostas`);
       const corpo = await resposta.json().catch(() => ({}));
-      setPropostas((p) => ({ ...p, [documentoId]: corpo.propostas ?? [] }));
+      const lista = corpo.propostas ?? [];
+      setPropostas((p) => ({ ...p, [documentoId]: lista }));
+      definirTotal(documentoId, lista.length);
     } catch {
       // mantém a lista atual
     }
@@ -472,6 +484,7 @@ export default function Documentos() {
 
   function removerProposta(documentoId, propostaId) {
     setPropostas((p) => ({ ...p, [documentoId]: (p[documentoId] ?? []).filter((x) => x.id !== propostaId) }));
+    definirTotal(documentoId, (n) => Math.max(0, n - 1));
   }
 
   async function pedirDecisao(proposta, sufixo, metodo, corpo) {
@@ -522,7 +535,7 @@ export default function Documentos() {
         const corpo = await pedirDecisao(proposta, '/confirmar', 'POST');
         const prazo = corpo.prazo ?? {};
         const data = formatarData(prazo.data ?? proposta.data);
-        const quem = quemDecidiu();
+        const quem = quemDecidiu(prazo.confirmado_por_nome, prazo.confirmado_perfil_rotulo);
         removerProposta(proposta.documento_id, proposta.id);
         avisar(
           proposta.documento_id,
@@ -536,8 +549,8 @@ export default function Documentos() {
     },
     async rejeitar(proposta) {
       try {
-        await pedirDecisao(proposta, '/rejeitar', 'POST');
-        const quem = quemDecidiu();
+        const corpo = await pedirDecisao(proposta, '/rejeitar', 'POST');
+        const quem = quemDecidiu(corpo.proposta?.decidido_por_nome, corpo.proposta?.decidido_perfil_rotulo);
         removerProposta(proposta.documento_id, proposta.id);
         avisar(
           proposta.documento_id,

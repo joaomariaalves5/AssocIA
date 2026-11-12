@@ -12,7 +12,7 @@ import {
 } from '../ia/index.js';
 
 const raiz = new URL('../../', import.meta.url);
-const ATA = readFileSync(fileURLToPath(new URL('tests/fixtures/ata-ficticia.txt', raiz)), 'utf8');
+const ATA = readFileSync(fileURLToPath(new URL('tests/fixtures/ata-ficticia.txt', raiz)), 'utf8').replace(/\r\n/g, '\n');
 const PDF_SEED = readFileSync(fileURLToPath(new URL('supabase/seed-ficheiros/ata-ag-ficticia.pdf', raiz)));
 const HOJE = '2026-11-12';
 

@@ -219,7 +219,7 @@ export default function Calendario() {
   };
   const fechar = useCallback(() => setDocumento(null), []);
 
-  const nomeMes = `${MESES[mes]} de ${ano}`;
+  const nomeMes = `${MESES[mes].charAt(0).toUpperCase()}${MESES[mes].slice(1)} de ${ano}`;
   const botaoNav = `h-11 rounded-full border border-black/15 px-4 text-sm font-semibold ${FOCO}`;
 
   return (
@@ -230,7 +230,7 @@ export default function Calendario() {
         <button type="button" onClick={() => mudarMes(-1)} className={botaoNav} aria-label="Mês anterior">
           ‹
         </button>
-        <h2 aria-live="polite" className="min-w-0 flex-1 text-center text-lg font-bold capitalize sm:flex-none sm:px-4">
+        <h2 aria-live="polite" className="min-w-0 flex-1 text-center text-lg font-bold sm:flex-none sm:px-4">
           {nomeMes}
         </h2>
         <button type="button" onClick={() => mudarMes(1)} className={botaoNav} aria-label="Mês seguinte">
