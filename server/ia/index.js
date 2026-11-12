@@ -4,7 +4,7 @@
 import mammoth from 'mammoth';
 import { PDFParse } from 'pdf-parse';
 
-export const MODELO_POR_DEFEITO = 'gemini-2.5-flash';
+export const MODELO_POR_DEFEITO = 'gemini-3.5-flash';
 export const TIMEOUT_GEMINI_MS = 30_000;
 export const MAX_CARACTERES_TEXTO = 60_000;
 export const MAX_PROPOSTAS = 50;

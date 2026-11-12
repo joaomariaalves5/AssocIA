@@ -312,7 +312,7 @@ describe('criarClienteGemini', () => {
   });
 
   it('criarGeminiPorAmbiente lê a chave e o modelo do ambiente', async () => {
-    expect(criarGeminiPorAmbiente({}).modelo).toBe('gemini-2.5-flash');
+    expect(criarGeminiPorAmbiente({}).modelo).toBe('gemini-3.5-flash');
     expect(criarGeminiPorAmbiente({ GEMINI_API_KEY: 'k', GEMINI_MODEL: 'outro' }).modelo).toBe('outro');
     await expect(criarGeminiPorAmbiente({}).gerarJson({ prompt: 'x', esquema: {} })).rejects.toMatchObject({
       codigo: 'gemini_falhou',
@@ -325,7 +325,7 @@ describe('criarClienteGemini', () => {
     const esquema = { type: 'OBJECT' };
     expect(await cliente.gerarJson({ prompt: 'olá', esquema })).toEqual({ propostas: [] });
     const pedido = generateContent.mock.calls[0][0];
-    expect(pedido.model).toBe('gemini-2.5-flash');
+    expect(pedido.model).toBe('gemini-3.5-flash');
     expect(pedido.contents).toBe('olá');
     expect(pedido.config).toMatchObject({ responseMimeType: 'application/json', responseSchema: esquema });
 
