@@ -1,13 +1,13 @@
 # Estado do desenvolvimento
 
-Atualizado: 2026-11-01
+Atualizado: 2026-11-12
 
 ## Sprint atual
-Sprint 2 (12 a 25 nov 2026): eventos, checklist de licenças e alertas. Detalhe em `docs/sprints/sprint-2.md`.
-Sprint 1 concluído (base da plataforma, `docs/sprints/sprint-1.md`).
-Próximo passo: o Sprint 2 tem todas as histórias feitas (AS-7 a AS-12). Próximo passo: `/planear-sprint 3`.
+Sprint 3 (12 a 25 nov 2026): documentos com IA, calendário, sócios e quotas. Detalhe em `docs/sprints/sprint-3.md`.
+Sprints 1 (base da plataforma, `docs/sprints/sprint-1.md`) e 2 (eventos, checklist e alertas, `docs/sprints/sprint-2.md`) concluídos.
+Próximo passo: `/desenvolver AS-14`.
 
-Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcionalidades principais e os alertas. Stripe, convocatórias, burocracias, câmara, administração e telemóvel ficam para fev–mai 2027.
+Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcionalidades principais e os alertas. Stripe, convocatórias, burocracias, câmara, administração e telemóvel ficam para fev–mai 2027. De 26 nov a 11 dez fica uma reserva para acabamentos e para ensaiar a demonstração. A quota cobra-se por mandato (ver `sprint-3.md`).
 
 ## Histórias
 | ID | História | Sprint | Estado |
@@ -24,5 +24,15 @@ Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcional
 | AS-10 | Tratar tarefas com rasto de quem fez | 2 | Feito |
 | AS-11 | Alertas por email 30, 15 e 7 dias antes (B19) | 2 | Feito |
 | AS-12 | Painéis com o estado dos eventos (B1, B3) | 2 | Feito |
+| AS-13 | Carregar documentos (B5) | 3 | Feito |
+| AS-14 | A IA lê o documento e propõe prazos | 3 | Por fazer |
+| AS-15 | Confirmar, editar ou rejeitar propostas (B5) | 3 | Por fazer |
+| AS-16 | Calendário (B4) | 3 | Por fazer |
+| AS-17 | Alertas dos prazos confirmados | 3 | Por fazer |
+| AS-18 | Sócios: lista e ficha (B9, B10) | 3 | Por fazer |
+| AS-19 | Registar quotas por mandato (B11) | 3 | Por fazer |
+| AS-20 | Lembrete de quota em atraso (opcional) | 3 | Por fazer |
+
+AS-13: critério "PDF com texto" parcial; a recusa de PDF digitalizado fica para a AS-14, decidido pelo João a 12 nov 2026.
 
 Atualizado pelo `escriba` em cada `/concluir`.

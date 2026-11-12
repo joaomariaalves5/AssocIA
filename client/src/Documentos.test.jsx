@@ -1,0 +1,228 @@
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const estado = vi.hoisted(() => ({ sessao: null, ouvinte: null }));
+const auth = vi.hoisted(() => ({}));
+
+vi.mock('./supabase.js', () => ({ supabase: { auth } }));
+
+import App from './App.jsx';
+
+const SESSAO = { access_token: 'token-ficticio', user: { id: 'u1', email: 'ines.martins@exemplo.pt' } };
+
+function resp(corpo, status = 200) {
+  return { ok: status < 400, status, json: async () => corpo };
+}
+function erro(status, codigo, mensagem) {
+  return resp({ estado: 'erro', codigo, mensagem }, status);
+}
+
+const ASSOCIACAO = { id: 'a1', nome: 'Associação de Jovens do Sardoal', estado: 'experimental' };
+const MENU_COM = [
+  { chave: 'painel', rotulo: 'Painel', estado: 'ativo', acesso: 'total' },
+  { chave: 'documentos', rotulo: 'Documentos', estado: 'ativo', acesso: 'total' },
+];
+const MENU_SEM = [{ chave: 'painel', rotulo: 'Painel', estado: 'ativo', acesso: 'total' }];
+
+function painel(perfil, menu) {
+  return {
+    associacao: ASSOCIACAO,
+    utilizador: { id: 'u1', nome: 'Inês Martins', email: 'ines.martins@exemplo.pt' },
+    perfis: [perfil],
+    painel: perfil,
+    painel_titulo: 'Painel',
+    perfis_detalhe: [{ chave: perfil, rotulo: perfil }],
+    menu,
+  };
+}
+
+const TIPOS = [
+  { valor: 'ata_ag', rotulo: 'Ata da Assembleia Geral' },
+  { valor: 'plano_atividades', rotulo: 'Plano de atividades' },
+];
+const LIMITES = {
+  tamanho_maximo_bytes: 10485760,
+  formatos: [
+    { extensao: 'pdf', rotulo: 'PDF' },
+    { extensao: 'docx', rotulo: 'DOCX' },
+  ],
+  titulo_maximo: 150,
+};
+const DOC = {
+  id: 'd1',
+  tipo: 'ata_ag',
+  tipo_rotulo: 'Ata da Assembleia Geral',
+  carregado_perfil_rotulo: 'Mesa da AG',
+  titulo: 'Ata de outubro',
+  nome_ficheiro: 'ata-outubro.pdf',
+  formato: 'pdf',
+  tamanho_bytes: 1258291,
+  carregado_por: 'u2',
+  carregado_por_nome: 'Rui Fernandes',
+  carregado_perfil: 'mesa_ag',
+  carregado_em: '2026-11-12T10:00:00Z',
+};
+
+function simular(rotas = {}, perfil = 'direcao', menu = MENU_COM) {
+  const base = {
+    'GET /api/eu': () => resp({ id: 'u1', nome: 'Inês Martins', associacoes: [ASSOCIACAO] }),
+    'GET /api/painel': () => resp(painel(perfil, menu)),
+    'GET /api/documentos': () => resp({ documentos: [DOC], tipos: TIPOS, limites: LIMITES }),
+    ...rotas,
+  };
+  const mock = vi.fn(async (url, opcoes = {}) => {
+    const chave = `${opcoes.method ?? 'GET'} ${url}`;
+    if (!base[chave]) throw new Error(`pedido inesperado ${chave}`);
+    return base[chave](opcoes);
+  });
+  vi.stubGlobal('fetch', mock);
+  return mock;
+}
+
+async function abrir() {
+  render(
+    <MemoryRouter initialEntries={['/documentos']}>
+      <App />
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(screen.queryByText('A carregar…')).not.toBeInTheDocument());
+}
+
+async function preencher(nome = 'ata.pdf', tamanho) {
+  await userEvent.selectOptions(await screen.findByLabelText('Tipo de documento'), 'ata_ag');
+  const f = new File(['conteudo'], nome, { type: 'application/pdf' });
+  if (tamanho) Object.defineProperty(f, 'size', { value: tamanho });
+  await userEvent.upload(screen.getByLabelText('Ficheiro'), f);
+}
+
+beforeEach(() => {
+  estado.sessao = SESSAO;
+  sessionStorage.clear();
+  auth.getSession = vi.fn(async () => ({ data: { session: estado.sessao } }));
+  auth.onAuthStateChange = vi.fn((cb) => {
+    estado.ouvinte = cb;
+    return { data: { subscription: { unsubscribe: vi.fn() } } };
+  });
+  auth.signOut = vi.fn(async () => ({ error: null }));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('B5 Documentos', () => {
+  it('lista os documentos com tipo e quem carregou', async () => {
+    simular();
+    await abrir();
+    expect(await screen.findByText('Carregado por Rui Fernandes (Mesa da AG) · 12 nov')).toBeInTheDocument();
+    expect(screen.getByText('Ata de outubro')).toBeInTheDocument();
+    expect(screen.getByText(/ata-outubro\.pdf · PDF · 1,2 MB/)).toBeInTheDocument();
+    expect(screen.getByText(/As propostas da IA aparecem aqui/)).toBeInTheDocument();
+  });
+
+  it('mostra o rótulo do tipo vindo da API, mesmo que não possa ser carregado por quem vê', async () => {
+    const ataDirecao = { ...DOC, tipo: 'ata_direcao', tipo_rotulo: 'Ata da Direção', carregado_perfil_rotulo: 'Direção' };
+    simular({ 'GET /api/documentos': () => resp({ documentos: [ataDirecao], tipos: TIPOS, limites: LIMITES }) }, 'mesa_ag');
+    await abrir();
+    expect(await screen.findByText('Ata da Direção')).toBeInTheDocument();
+    expect(screen.queryByText('ata_direcao')).not.toBeInTheDocument();
+  });
+
+  it('Direção vê o rótulo de uma ata da AG da Mesa', async () => {
+    simular();
+    await abrir();
+    expect(await screen.findByText('Ata da Assembleia Geral', { selector: 'p' })).toBeInTheDocument();
+  });
+
+  it('autor sem nome mostra texto alternativo sem espaços duplos', async () => {
+    const orfao = { ...DOC, carregado_por_nome: null };
+    simular({ 'GET /api/documentos': () => resp({ documentos: [orfao], tipos: TIPOS, limites: LIMITES }) });
+    await abrir();
+    expect(
+      await screen.findByText('Carregado por alguém que já não está na associação (Mesa da AG) · 12 nov'),
+    ).toBeInTheDocument();
+  });
+
+  it('dica, accept e limite do título vêm de limites', async () => {
+    simular();
+    await abrir();
+    expect(await screen.findByText('PDF ou DOCX, até 10 MB')).toBeInTheDocument();
+    expect(screen.getByLabelText('Ficheiro')).toHaveAttribute('accept', '.pdf,.docx');
+    expect(screen.getByLabelText('Título (opcional)')).toHaveAttribute('maxlength', '150');
+  });
+
+  it('o seletor só tem os tipos da API', async () => {
+    simular();
+    await abrir();
+    const select = await screen.findByLabelText('Tipo de documento');
+    const opcoes = Array.from(select.querySelectorAll('option')).map((o) => o.textContent);
+    expect(opcoes).toEqual(['Escolha o tipo', 'Ata da Assembleia Geral', 'Plano de atividades']);
+  });
+
+  it('mostra estado vazio', async () => {
+    simular({ 'GET /api/documentos': () => resp({ documentos: [], tipos: TIPOS, limites: LIMITES }) });
+    await abrir();
+    expect(await screen.findByText('Ainda não há documentos.')).toBeInTheDocument();
+  });
+
+  it('o botão Carregar começa desativado', async () => {
+    simular();
+    await abrir();
+    expect(await screen.findByRole('button', { name: 'Carregar' })).toBeDisabled();
+  });
+
+  it('carregar com sucesso atualiza a lista e mostra confirmação', async () => {
+    let chamadas = 0;
+    const novo = { ...DOC, id: 'd2', titulo: 'Plano 2027', nome_ficheiro: 'plano.pdf' };
+    const mock = simular({
+      'GET /api/documentos': () => {
+        chamadas += 1;
+        return resp({ documentos: chamadas > 1 ? [novo, DOC] : [DOC], tipos: TIPOS, limites: LIMITES });
+      },
+      'POST /api/documentos': () => resp({ documento: novo }, 201),
+    });
+    await abrir();
+    await preencher('plano.pdf');
+    await userEvent.click(screen.getByRole('button', { name: 'Carregar' }));
+    expect(await screen.findByText('Documento "Plano 2027" carregado.')).toBeInTheDocument();
+    expect(await screen.findByText('Plano 2027', { selector: 'h3' })).toBeInTheDocument();
+    const envio = mock.mock.calls.find(([, o]) => o?.method === 'POST');
+    expect(envio[1].body).toBeInstanceOf(FormData);
+    expect(envio[1].body.get('tipo')).toBe('ata_ag');
+  });
+
+  it('mostra a mensagem da API quando o ficheiro é rejeitado (422)', async () => {
+    simular({
+      'POST /api/documentos': () => erro(422, 'formato_invalido', 'O ficheiro tem de ser PDF ou DOCX.'),
+    });
+    await abrir();
+    await preencher();
+    await userEvent.click(screen.getByRole('button', { name: 'Carregar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('O ficheiro tem de ser PDF ou DOCX.');
+  });
+
+  it('mostra a mensagem da API quando o ficheiro é demasiado grande (413)', async () => {
+    simular({
+      'POST /api/documentos': () => erro(413, 'ficheiro_demasiado_grande', 'O ficheiro excede os 10 MB.'),
+    });
+    await abrir();
+    await preencher();
+    await userEvent.click(screen.getByRole('button', { name: 'Carregar' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('O ficheiro excede os 10 MB.');
+  });
+
+  it('Colaborador sem item no menu vê mensagem de sem permissão', async () => {
+    const mock = simular({}, 'colaborador', MENU_SEM);
+    await abrir();
+    expect(await screen.findByRole('heading', { name: 'Sem permissão' })).toBeInTheDocument();
+    expect(mock.mock.calls.some(([u]) => u === '/api/documentos')).toBe(false);
+  });
+
+  it('403 da API mostra mensagem de sem permissão', async () => {
+    simular({ 'GET /api/documentos': () => erro(403, 'sem_permissao', 'Sem permissão.') });
+    await abrir();
+    expect(await screen.findByRole('heading', { name: 'Sem permissão' })).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,287 @@
+import { randomUUID } from 'node:crypto';
+import { Router } from 'express';
+import multer from 'multer';
+import { exigirMembro, exigirPerfil } from './permissoes.js';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const BUCKET = 'documentos';
+export const TAMANHO_MAXIMO = 10 * 1024 * 1024;
+export const DURACAO_URL_SEGUNDOS = 60;
+
+export const TIPOS_DOCUMENTO = [
+  { valor: 'ata_ag', rotulo: 'Ata da Assembleia Geral' },
+  { valor: 'ata_direcao', rotulo: 'Ata da Direção' },
+  { valor: 'plano_atividades', rotulo: 'Plano de atividades' },
+  { valor: 'relatorio_contas', rotulo: 'Relatório de contas' },
+];
+
+/** Matriz de permissões: que tipos cada perfil pode carregar. O Colaborador não tem acesso. */
+export const TIPOS_POR_PERFIL = {
+  mesa_ag: ['ata_ag', 'plano_atividades', 'relatorio_contas'],
+  direcao: ['ata_direcao', 'plano_atividades', 'relatorio_contas'],
+};
+
+const FORMATOS = {
+  pdf: { rotulo: 'PDF', mime: 'application/pdf' },
+  docx: { rotulo: 'DOCX', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
+};
+
+export const TITULO_MAXIMO = 150;
+
+const ROTULO_PERFIL = { direcao: 'Direção', mesa_ag: 'Mesa da AG' };
+
+/** Lê o diretório central do ZIP e devolve os nomes das entradas, ou null se estiver malformado. */
+function entradasZip(buf) {
+  try {
+    const minimo = Math.max(0, buf.length - 22 - 0xffff);
+    let eocd = -1;
+    for (let i = buf.length - 22; i >= minimo; i--) {
+      if (buf.readUInt32LE(i) === 0x06054b50) {
+        eocd = i;
+        break;
+      }
+    }
+    if (eocd < 0) return null;
+    const total = buf.readUInt16LE(eocd + 10);
+    let pos = buf.readUInt32LE(eocd + 16);
+    const nomes = [];
+    for (let n = 0; n < total; n++) {
+      if (pos + 46 > buf.length || buf.readUInt32LE(pos) !== 0x02014b50) return null;
+      const tamNome = buf.readUInt16LE(pos + 28);
+      const tamExtra = buf.readUInt16LE(pos + 30);
+      const tamComent = buf.readUInt16LE(pos + 32);
+      if (pos + 46 + tamNome > buf.length) return null;
+      nomes.push(buf.toString('utf8', pos + 46, pos + 46 + tamNome));
+      pos += 46 + tamNome + tamExtra + tamComent;
+    }
+    return nomes;
+  } catch {
+    return null;
+  }
+}
+
+function eDocxValido(buf) {
+  const nomes = entradasZip(buf);
+  return Boolean(nomes && nomes.includes('[Content_Types].xml') && nomes.includes('word/document.xml'));
+}
+
+const MSG = {
+  pedido: 'Pedido inválido.',
+  semFicheiro: 'Escolha um ficheiro para carregar.',
+  vazio: 'O ficheiro está vazio.',
+  grande: 'O ficheiro é demasiado grande. O tamanho máximo é 10 MB.',
+  formato: 'Formato não suportado. Carregue um ficheiro PDF (com texto) ou DOCX.',
+  tipo: 'Escolha o tipo de documento.',
+  tipoProibido: 'O seu perfil não permite carregar este tipo de documento.',
+  titulo: `O título deve ter no máximo ${TITULO_MAXIMO} carateres.`,
+  inexistente: 'Este documento não existe.',
+  falhaCarregar: 'Não foi possível carregar o documento. Tente novamente.',
+};
+
+const erro = (res, estado, mensagem, codigo, extra = {}) =>
+  res.status(estado).json({ estado: 'erro', mensagem, codigo, ...extra });
+
+/** Tipos que o conjunto de perfis pode carregar (união), pela ordem de TIPOS_DOCUMENTO. */
+export function tiposPermitidos(perfis) {
+  const validos = new Set(perfis.flatMap((p) => TIPOS_POR_PERFIL[p] ?? []));
+  return TIPOS_DOCUMENTO.filter((t) => validos.has(t.valor));
+}
+
+/** Perfil que dá permissão para o tipo. Se houver mais do que um, a Direção prevalece. */
+export function perfilParaTipo(perfis, tipo) {
+  if (perfis.includes('direcao') && TIPOS_POR_PERFIL.direcao.includes(tipo)) return 'direcao';
+  if (perfis.includes('mesa_ag') && TIPOS_POR_PERFIL.mesa_ag.includes(tipo)) return 'mesa_ag';
+  return null;
+}
+
+/** Deteta o formato pela assinatura do conteúdo, nunca só pela extensão. */
+export function detetarFormato(buf) {
+  if (buf.length >= 5 && buf.subarray(0, 5).toString('latin1') === '%PDF-') return 'pdf';
+  if (buf.length >= 4 && buf[0] === 0x50 && buf[1] === 0x4b && buf[2] === 0x03 && buf[3] === 0x04 && eDocxValido(buf)) {
+    return 'docx';
+  }
+  return null;
+}
+
+function nomeLimpo(original) {
+  // O multer entrega o nome em latin1; recupera os acentos (UTF-8).
+  let nome = Buffer.from(String(original ?? ''), 'latin1').toString('utf8');
+  if (nome.includes('�')) nome = String(original ?? '');
+  nome = nome.split(/[\\/]/).pop().replace(/\p{Cc}/gu, '').trim();
+  return nome.slice(0, 200);
+}
+
+const semExtensao = (nome) => nome.replace(/\.[^.]*$/, '');
+
+const CAMPOS = 'id, tipo, titulo, nome_ficheiro, formato, tamanho_bytes, carregado_por, carregado_perfil, carregado_em';
+
+function documentoPublico(d, nomes = new Map()) {
+  return {
+    id: d.id,
+    tipo: d.tipo,
+    tipo_rotulo: TIPOS_DOCUMENTO.find((t) => t.valor === d.tipo)?.rotulo ?? null,
+    titulo: d.titulo,
+    nome_ficheiro: d.nome_ficheiro,
+    formato: d.formato,
+    tamanho_bytes: Number(d.tamanho_bytes),
+    carregado_por: d.carregado_por ?? null,
+    carregado_por_nome: d.carregado_por ? (nomes.get(d.carregado_por) ?? null) : null,
+    carregado_perfil: d.carregado_perfil ?? null,
+    carregado_perfil_rotulo: ROTULO_PERFIL[d.carregado_perfil] ?? null,
+    carregado_em: d.carregado_em,
+  };
+}
+
+export function criarRotasDocumentos(supabase) {
+  const router = Router();
+  const membro = exigirMembro(supabase);
+  const acesso = exigirPerfil('direcao', 'mesa_ag');
+  const carregarMulter = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: TAMANHO_MAXIMO, files: 1, fields: 10, parts: 12 },
+  }).single('ficheiro');
+
+  async function lerNomes(ids) {
+    const unicos = [...new Set(ids.filter(Boolean))];
+    if (unicos.length === 0) return new Map();
+    const { data, error } = await supabase.from('utilizador').select('id, nome').in('id', unicos);
+    if (error) throw error;
+    return new Map((data ?? []).map((u) => [u.id, u.nome]));
+  }
+
+  function receber(req, res, next) {
+    carregarMulter(req, res, (e) => {
+      if (!e) return next();
+      if (e instanceof multer.MulterError && e.code === 'LIMIT_FILE_SIZE') {
+        return erro(res, 413, MSG.grande, 'ficheiro_demasiado_grande');
+      }
+      return erro(res, 400, MSG.pedido, 'pedido_invalido');
+    });
+  }
+
+  // Tipos que o utilizador pode carregar (para o ecrã). Antes de /:id.
+  router.get('/tipos', membro, acesso, (req, res) => {
+    res.json({ tipos: tiposPermitidos(req.membro.perfis) });
+  });
+
+  router.post('/', membro, acesso, receber, async (req, res, next) => {
+    let caminho = null;
+    let enviado = false;
+    try {
+      const corpo = req.body ?? {};
+      const tipo = typeof corpo.tipo === 'string' ? corpo.tipo : '';
+      if (!TIPOS_DOCUMENTO.some((t) => t.valor === tipo)) {
+        return erro(res, 400, MSG.tipo, 'dados_invalidos', { campos: { tipo: MSG.tipo } });
+      }
+      const perfil = perfilParaTipo(req.membro.perfis, tipo);
+      if (!perfil) return erro(res, 403, MSG.tipoProibido, 'sem_permissao');
+
+      const f = req.file;
+      if (!f) return erro(res, 400, MSG.semFicheiro, 'dados_invalidos', { campos: { ficheiro: MSG.semFicheiro } });
+      if (f.size === 0 || f.buffer.length === 0) {
+        return erro(res, 422, MSG.vazio, 'ficheiro_vazio', { campos: { ficheiro: MSG.vazio } });
+      }
+      if (f.size > TAMANHO_MAXIMO) return erro(res, 413, MSG.grande, 'ficheiro_demasiado_grande');
+
+      const nome = nomeLimpo(f.originalname);
+      const extensao = (nome.match(/\.([^.]+)$/)?.[1] ?? '').toLowerCase();
+      const formato = detetarFormato(f.buffer);
+      const mime = String(f.mimetype ?? '').toLowerCase();
+      if (!formato || extensao !== formato || mime !== FORMATOS[formato].mime) {
+        return erro(res, 422, MSG.formato, 'formato_invalido', { campos: { ficheiro: MSG.formato } });
+      }
+
+      let titulo = typeof corpo.titulo === 'string' ? corpo.titulo.trim() : '';
+      if (!titulo) titulo = semExtensao(nome).trim() || 'Documento';
+      if (titulo.length > TITULO_MAXIMO) return erro(res, 400, MSG.titulo, 'dados_invalidos', { campos: { titulo: MSG.titulo } });
+
+      const assocId = req.membro.associacaoId;
+      caminho = `${assocId}/${randomUUID()}.${formato}`;
+      const { error: eUp } = await supabase.storage
+        .from(BUCKET)
+        .upload(caminho, f.buffer, { contentType: FORMATOS[formato].mime, upsert: false });
+      if (eUp) throw eUp;
+      enviado = true;
+
+      const { data, error: eIns } = await supabase
+        .from('documento')
+        .insert({
+          associacao_id: assocId,
+          tipo,
+          titulo,
+          nome_ficheiro: nome,
+          caminho,
+          formato,
+          tamanho_bytes: f.size,
+          carregado_por: req.utilizador.id,
+          carregado_perfil: perfil,
+          carregado_em: new Date().toISOString(),
+        })
+        .select(CAMPOS)
+        .single();
+      if (eIns || !data) throw eIns ?? new Error('inserção sem resultado');
+
+      const nomes = await lerNomes([data.carregado_por]);
+      return res.status(201).json({ documento: documentoPublico(data, nomes) });
+    } catch (e) {
+      if (enviado && caminho) {
+        // Sem ficheiros órfãos: se a base de dados falhou, apaga o objeto.
+        try {
+          await supabase.storage.from(BUCKET).remove([caminho]);
+        } catch {
+          /* melhor esforço */
+        }
+      }
+      return next(e);
+    }
+  });
+
+  router.get('/', membro, acesso, async (req, res, next) => {
+    try {
+      const { data, error } = await supabase
+        .from('documento')
+        .select(CAMPOS)
+        .eq('associacao_id', req.membro.associacaoId)
+        .order('carregado_em', { ascending: false });
+      if (error) throw error;
+      const linhas = data ?? [];
+      const nomes = await lerNomes(linhas.map((d) => d.carregado_por));
+      return res.json({
+        documentos: linhas.map((d) => documentoPublico(d, nomes)),
+        tipos: tiposPermitidos(req.membro.perfis),
+        limites: {
+          tamanho_maximo_bytes: TAMANHO_MAXIMO,
+          formatos: Object.entries(FORMATOS).map(([extensao, f]) => ({ extensao, rotulo: f.rotulo })),
+          titulo_maximo: TITULO_MAXIMO,
+        },
+      });
+    } catch (e) {
+      return next(e);
+    }
+  });
+
+  router.get('/:id/ficheiro', membro, acesso, async (req, res, next) => {
+    try {
+      if (!UUID.test(req.params.id)) return erro(res, 404, MSG.inexistente, 'documento_nao_encontrado');
+      const { data: doc, error } = await supabase
+        .from('documento')
+        .select('id, caminho')
+        .eq('id', req.params.id.toLowerCase())
+        .eq('associacao_id', req.membro.associacaoId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!doc) return erro(res, 404, MSG.inexistente, 'documento_nao_encontrado');
+
+      const { data, error: eUrl } = await supabase.storage
+        .from(BUCKET)
+        .createSignedUrl(doc.caminho, DURACAO_URL_SEGUNDOS);
+      if (eUrl || !data?.signedUrl) throw eUrl ?? new Error('sem url');
+      return res.json({ url: data.signedUrl });
+    } catch (e) {
+      return next(e);
+    }
+  });
+
+  return router;
+}
