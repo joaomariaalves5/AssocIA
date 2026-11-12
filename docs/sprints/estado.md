@@ -5,7 +5,7 @@ Atualizado: 2026-11-12
 ## Sprint atual
 Sprint 3 (12 a 25 nov 2026): documentos com IA, calendário, sócios e quotas. Detalhe em `docs/sprints/sprint-3.md`.
 Sprints 1 (base da plataforma, `docs/sprints/sprint-1.md`) e 2 (eventos, checklist e alertas, `docs/sprints/sprint-2.md`) concluídos.
-Próximo passo: `/desenvolver AS-19`.
+Próximo passo: AS-20 (opcional) ou reserva para acabamentos e ensaio da demonstração.
 
 Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcionalidades principais e os alertas. Stripe, convocatórias, burocracias, câmara, administração e telemóvel ficam para fev–mai 2027. De 26 nov a 11 dez fica uma reserva para acabamentos e para ensaiar a demonstração. A quota cobra-se por mandato (ver `sprint-3.md`).
 
@@ -30,7 +30,7 @@ Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcional
 | AS-16 | Calendário (B4) | 3 | Feito |
 | AS-17 | Alertas dos prazos confirmados | 3 | Feito |
 | AS-18 | Sócios: lista e ficha (B9, B10) | 3 | Feito |
-| AS-19 | Registar quotas por mandato (B11) | 3 | Por fazer |
+| AS-19 | Registar quotas por mandato (B11) | 3 | Feito |
 | AS-20 | Lembrete de quota em atraso (opcional) | 3 | Por fazer |
 
 AS-13: critério "PDF com texto" parcial; a recusa de PDF digitalizado ficou resolvida na AS-14 (ver abaixo).
@@ -44,5 +44,7 @@ AS-16: calendário com os prazos dos documentos e dos eventos. Filtro por perfil
 AS-17: alertas por email 30, 15 e 7 dias antes dos prazos confirmados dos documentos (B19), só para a Mesa da AG (`ata_ag` = prazo da AG). Idempotência com a tabela nova `alerta_prazo_documento_enviado`. Testes: alertas 35 e RLS 21 a passar; build OK. Falha anterior e não relacionada em `server/test/ia-leitura.test.js:288` mantém-se. Não bloqueantes da revisão: RLS da tabela nova usa `pode_ver_eventos` em vez de `pode_ver_documentos`; falta FK composta `associacao_id`/`prazo_documento_id`; rótulos dos tipos de documento duplicados em `email.js`; falha na leitura de `prazo_documento` trava os alertas da checklist; `docs/produto/fluxos.md:13` desatualizado.
 
 AS-18: sócios com lista (B9, pesquisa e filtro "com direito a voto") e ficha (B10, estado da quota do mandato atual). Direção cria e edita; Mesa da AG e Colaborador só leem (403 testado). Tabela mínima `pagamento_quota` criada na AS-18; o registo de pagamentos é da AS-19, que terá de validar `acesso_financas` na API. `data_entrada` é obrigatória; sócio nunca se apaga, só fica inativo. Colaborador lê sempre; a opção "Colaboradores podem ver os sócios" fica para depois. Testes: client 183/183; server 528/529, com a falha anterior em `server/test/ia-leitura.test.js` (já existe em master, anterior à AS-18). Ecrãs não verificados no browser. Não bloqueantes da revisão: pesquisa sem espera entre teclas; `formatarMoeda` a mover para módulo partilhado na AS-19; pesquisa por número só exata.
+
+AS-19: registo de quotas por mandato (B11) e pagamentos. Decisões: valor da quota em `associacao.valor_quota` (migration `20261116100000`, 10,00 € na seed); o valor do pagamento vem sempre do servidor. Com pagamentos no mandato atual, o início do mandato só muda para data >= fim atual (abre novo mandato). Mesa da AG e Colaborador recebem 403 em B11 mas veem a quota em B9/B10. A migration ainda não foi aplicada ao Supabase remoto (por aplicar). Falha preexistente e sem relação em `server/test/ia-leitura.test.js:288`. Testes: client 195 ok; servidor 562 ok, com a falha acima. Melhorias anotadas da revisão, não bloqueantes: (a) quota de 0,00 € aceite no PUT mas recusada no pagamento; (b) data de "hoje" calculada no browser vs servidor; (c) teste com a resposta real de "mandato com pagamentos"; (d) grant na migration talvez desnecessário.
 
 Atualizado pelo `escriba` em cada `/concluir`.

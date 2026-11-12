@@ -5,6 +5,7 @@ import { criarRotasCalendario } from './calendario.js';
 import { criarRotasConvites, criarRotasConvitesPublicas } from './convites.js';
 import { criarRotasEventos } from './eventos.js';
 import { criarRotasSocios } from './socios.js';
+import { criarRotasQuotas } from './quotas.js';
 import { criarRotasDocumentos } from './documentos.js';
 import { criarEnviadorResend } from './email.js';
 import { associacoesDoUtilizador, criarRotasAssociacoes } from './associacoes.js';
@@ -72,6 +73,7 @@ export function criarApp({
 
   app.use('/api/eventos', criarRotasEventos(supabase));
   app.use('/api/socios', criarRotasSocios(supabase));
+  app.use('/api/quotas', criarRotasQuotas(supabase, hoje ? { hoje } : undefined));
   app.use('/api/documentos', criarRotasDocumentos(supabase, { lerDocumento, gemini, ...(hoje ? { hoje } : {}) }));
 
   app.use((_req, res) => {

@@ -120,3 +120,7 @@ select
   '11111111-1111-4111-8111-111111111103'
 from generate_series(1, 72) as n
 on conflict (id) do nothing;
+
+-- Quota por mandato da Estímulo: 10,00 € (AS-19). Update separado para ser idempotente.
+update public.associacao set valor_quota = 10.00
+where id = '22222222-2222-4222-8222-222222222201' and valor_quota is null;

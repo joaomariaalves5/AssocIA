@@ -4,17 +4,13 @@ import { apiFetch, ErroApi, NaoAutorizado } from '../api.js';
 import { usePainel } from '../auth/PainelContext.jsx';
 import { BotaoPrimario, Campo, CLASSE_LIGACAO, ErroGeral, Nota, Selecao } from '../componentes/formulario.jsx';
 import { formatarData } from '../registo/datas.js';
+import { formatarPreco } from '../registo/planos.js';
 import { SemAcesso } from './Eventos.jsx';
 import { Etiqueta, mensagemDeErro } from './Socios.jsx';
 
 const FOCO = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde';
 const MSG_DADOS = 'Corrija os campos assinalados.';
 const MSG_SEM_PERMISSAO_GUARDAR = 'Não tem permissão para guardar sócios.';
-
-export function formatarMoeda(valor) {
-  if (typeof valor !== 'number') return '';
-  return `${valor.toFixed(2).replace('.', ',')} €`;
-}
 
 function vazio() {
   return { numero: '', nome: '', email: '', telemovel: '', data_entrada: '', estado: 'ativo' };
@@ -112,7 +108,7 @@ function FormularioSocio({ inicial, novo, onGuardar, onCancelar }) {
   );
 }
 
-function BlocoQuota({ quota }) {
+function BlocoQuota({ quota, direcao }) {
   if (!quota) return null;
   if (!quota.mandato) {
     return (
@@ -133,7 +129,7 @@ function BlocoQuota({ quota }) {
           <>
             <Etiqueta tom="bom">Quota paga</Etiqueta>{' '}
             <span className="text-sm">
-              {formatarMoeda(quota.valor)}
+              {typeof quota.valor === 'number' ? formatarPreco(quota.valor) : ''}
               {quota.data_pagamento ? ` em ${formatarData(quota.data_pagamento)}` : ''}
             </span>
           </>
@@ -141,6 +137,13 @@ function BlocoQuota({ quota }) {
           <Etiqueta tom="mau">Em atraso</Etiqueta>
         )}
       </p>
+      {!quota.paga && direcao && (
+        <p className="mt-3">
+          <Link to="/quotas" className={CLASSE_LIGACAO}>
+            Registar pagamento em Quotas
+          </Link>
+        </p>
+      )}
     </div>
   );
 }
@@ -289,7 +292,7 @@ export default function SocioFicha({ modo = 'ver' }) {
               )}
             </div>
           )}
-          <BlocoQuota quota={quota} />
+          <BlocoQuota quota={quota} direcao={direcao} />
         </div>
       )}
     </section>

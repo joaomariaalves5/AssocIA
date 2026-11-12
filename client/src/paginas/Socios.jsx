@@ -93,12 +93,20 @@ export default function Socios() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold sm:text-3xl">{item.rotulo}</h1>
         {direcao && (
-          <Link
-            to="/socios/novo"
-            className={`inline-flex h-11 items-center rounded-full bg-texto px-6 text-sm font-semibold text-white ${FOCO}`}
-          >
-            Novo sócio
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/quotas"
+              className={`inline-flex h-11 items-center rounded-full border border-black/15 px-6 text-sm font-semibold ${FOCO}`}
+            >
+              Quotas
+            </Link>
+            <Link
+              to="/socios/novo"
+              className={`inline-flex h-11 items-center rounded-full bg-texto px-6 text-sm font-semibold text-white ${FOCO}`}
+            >
+              Novo sócio
+            </Link>
+          </div>
         )}
       </div>
 

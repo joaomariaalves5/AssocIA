@@ -206,3 +206,84 @@ describe('sócios: constraints', () => {
     }
   });
 });
+
+describe('quota por mandato: associacao.valor_quota', () => {
+  it('a seed define 10,00 € para a Estímulo e a outra associação não tem valor', async () => {
+    const { rows } = await cliente.query(
+      'select id, valor_quota from public.associacao where id in ($1, $2)',
+      [ESTIMULO, OUTRA],
+    );
+    const v = Object.fromEntries(rows.map((r) => [r.id, r.valor_quota]));
+    expect(v[ESTIMULO]).toBe('10.00');
+    expect(v[OUTRA]).toBeNull();
+  });
+
+  it('cada membro lê o valor_quota só da sua associação', async () => {
+    await como(INES, async (q) => {
+      const { rows } = await q('select id, valor_quota from public.associacao');
+      expect(rows).toEqual([{ id: ESTIMULO, valor_quota: '10.00' }]);
+    });
+    await como(OUTRO_UTIL, async (q) => {
+      const { rows } = await q('select id, valor_quota from public.associacao');
+      expect(rows).toEqual([{ id: OUTRA, valor_quota: null }]);
+    });
+  });
+
+  for (const [perfil, u] of [['Direção', INES], ['Mesa da AG', MESA], ['Colaborador', MARTA], ['outra associação', OUTRO_UTIL]]) {
+    it(`${perfil}: não altera valor_quota pela API`, async () => {
+      await cliente.query('begin');
+      try {
+        await cliente.query('set local role authenticated');
+        await cliente.query("select set_config('request.jwt.claim.sub', $1, true)", [u]);
+        let bloqueado;
+        try {
+          bloqueado = (await cliente.query('update public.associacao set valor_quota = 99')).rowCount === 0;
+        } catch (e) {
+          bloqueado = /permission denied|row-level security/.test(e.message);
+        }
+        expect(bloqueado).toBe(true);
+      } finally {
+        await cliente.query('rollback').catch(() => {});
+      }
+    });
+  }
+
+  it('o servidor (service_role) altera o valor_quota', async () => {
+    await cliente.query('begin');
+    try {
+      await cliente.query('set local role service_role');
+      const r = await cliente.query(
+        'update public.associacao set valor_quota = 12.50 where id = $1 returning valor_quota',
+        [ESTIMULO],
+      );
+      expect(r.rows[0].valor_quota).toBe('12.50');
+    } finally {
+      await cliente.query('rollback').catch(() => {});
+    }
+  });
+
+  async function rejeita(sql, params, erro) {
+    await cliente.query('begin');
+    try {
+      await expect(cliente.query(sql, params)).rejects.toThrow(erro);
+    } finally {
+      await cliente.query('rollback').catch(() => {});
+    }
+  }
+
+  it('rejeita valor_quota negativo', () =>
+    rejeita('update public.associacao set valor_quota = -1 where id = $1', [ESTIMULO], /check/));
+
+  it('rejeita mandato com fim anterior ou igual ao início', async () => {
+    await rejeita(
+      "update public.associacao set fim_mandato = date '2025-03-15' where id = $1",
+      [ESTIMULO],
+      /check/,
+    );
+    await rejeita(
+      "update public.associacao set fim_mandato = date '2024-01-01' where id = $1",
+      [ESTIMULO],
+      /check/,
+    );
+  });
+});

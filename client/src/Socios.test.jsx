@@ -154,7 +154,7 @@ describe('B10 Sócios: ficha', () => {
     expect(screen.getByText('15 mar 2024')).toBeInTheDocument();
     expect(screen.getByText('Mandato de 15 mar 2025 a 15 mar 2027')).toBeInTheDocument();
     expect(screen.getByText('Quota paga')).toBeInTheDocument();
-    expect(screen.getByText(/10,00 € em 2 abr 2025/)).toBeInTheDocument();
+    expect(screen.getByText(/10,00\s€ em 2 abr 2025/)).toBeInTheDocument();
   });
 
   it('mostra "Em atraso" quando a quota não está paga', async () => {
@@ -225,5 +225,125 @@ describe('B10 Sócios: ficha', () => {
     await abrir('/socios/novo');
     expect(await screen.findByText('Não tem permissão para guardar sócios.')).toBeInTheDocument();
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
+  });
+});
+
+const QUOTAS = {
+  mandato: MANDATO,
+  mandato_definido: true,
+  valor_quota: 10,
+  pode_editar: true,
+  socios_em_atraso: [{ id: 's2', numero: 2, nome: 'Bruno Dias' }],
+  total_em_atraso: 1,
+};
+
+describe('B11 Quotas', () => {
+  it('mostra mandato, valor e sócios em atraso', async () => {
+    simular({ 'GET /api/quotas': () => resp(QUOTAS) });
+    await abrir('/quotas');
+    expect(await screen.findByText('15 mar 2025 a 15 mar 2027')).toBeInTheDocument();
+    expect(screen.getByText(/Quota de 10,00\s€/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Bruno Dias' })).toBeInTheDocument();
+    expect(screen.getByText('Sócio n.º 2')).toBeInTheDocument();
+  });
+
+  it('regista o pagamento sem enviar o valor e o sócio sai da lista', async () => {
+    let atraso = true;
+    const mock = simular({
+      'GET /api/quotas': () => resp({ ...QUOTAS, socios_em_atraso: atraso ? QUOTAS.socios_em_atraso : [], total_em_atraso: atraso ? 1 : 0 }),
+      'POST /api/quotas/pagamentos': () => {
+        atraso = false;
+        return resp({ pagamento: { id: 'p1' } }, 201);
+      },
+    });
+    await abrir('/quotas');
+    await userEvent.click(await screen.findByRole('button', { name: 'Registar pagamento de Bruno Dias' }));
+    expect(await screen.findByText('Todos os sócios têm a quota em dia')).toBeInTheDocument();
+    const post = mock.mock.calls.find(([, o]) => o?.method === 'POST');
+    const corpo = JSON.parse(post[1].body);
+    expect(corpo.socio_id).toBe('s2');
+    expect(corpo).not.toHaveProperty('valor');
+    expect(corpo.data_pagamento).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it('pagamento duplicado mostra mensagem', async () => {
+    simular({
+      'GET /api/quotas': () => resp(QUOTAS),
+      'POST /api/quotas/pagamentos': () =>
+        resp({ estado: 'erro', codigo: 'pagamento_duplicado', mensagem: 'Este sócio já pagou a quota deste mandato.' }, 409),
+    });
+    await abrir('/quotas');
+    await userEvent.click(await screen.findByRole('button', { name: 'Registar pagamento de Bruno Dias' }));
+    expect(await screen.findByText('Este sócio já pagou a quota deste mandato.')).toBeInTheDocument();
+  });
+
+  it('sem finanças: lista sem botões de escrita e sem formulário', async () => {
+    simular({ 'GET /api/quotas': () => resp({ ...QUOTAS, pode_editar: false }) });
+    await abrir('/quotas');
+    expect(await screen.findByRole('link', { name: 'Bruno Dias' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Registar pagamento/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'Mandato e valor da quota' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Não tem acesso às finanças/)).toBeInTheDocument();
+  });
+
+  it('sem mandato pede as datas e não permite registar', async () => {
+    simular({
+      'GET /api/quotas': () =>
+        resp({ ...QUOTAS, mandato: null, mandato_definido: false, valor_quota: null, socios_em_atraso: [], total_em_atraso: 0 }),
+    });
+    await abrir('/quotas');
+    expect(await screen.findByText(/Preencha as datas do mandato/)).toBeInTheDocument();
+    expect(screen.getByRole('form', { name: 'Mandato e valor da quota' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Registar pagamento/ })).not.toBeInTheDocument();
+  });
+
+  it('guarda o mandato e mostra erros de campo e de mandato com pagamentos', async () => {
+    const mock = simular({
+      'GET /api/quotas': () => resp(QUOTAS),
+      'PUT /api/quotas/mandato': () =>
+        resp({ estado: 'erro', codigo: 'mandato_com_pagamentos', mensagem: 'O mandato já tem pagamentos.' }, 409),
+    });
+    await abrir('/quotas');
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar mandato' }));
+    expect(await screen.findByText('O mandato já tem pagamentos.')).toBeInTheDocument();
+    const put = mock.mock.calls.find(([, o]) => o?.method === 'PUT');
+    expect(JSON.parse(put[1].body)).toEqual({ inicio_mandato: '2025-03-15', fim_mandato: '2027-03-15', valor_quota: 10 });
+  });
+
+  it('campos inválidos aparecem junto do campo', async () => {
+    simular({
+      'GET /api/quotas': () => resp(QUOTAS),
+      'PUT /api/quotas/mandato': () =>
+        resp({ estado: 'erro', codigo: 'dados_invalidos', mensagem: 'Dados inválidos.', campos: { fim_mandato: 'O fim tem de ser depois do início.' } }, 400),
+    });
+    await abrir('/quotas');
+    await userEvent.click(await screen.findByRole('button', { name: 'Guardar mandato' }));
+    expect(await screen.findByLabelText('Fim do mandato')).toHaveAccessibleDescription('O fim tem de ser depois do início.');
+  });
+
+  it.each(['mesa_ag', 'colaborador'])('%s não vê B11', async (perfil) => {
+    const mock = simular({}, perfil);
+    await abrir('/quotas');
+    expect(await screen.findByText('Não tem acesso a este ecrã.')).toBeInTheDocument();
+    expect(mock).not.toHaveBeenCalledWith('/api/quotas', expect.anything());
+  });
+
+  it('403 da API mostra sem acesso', async () => {
+    simular({ 'GET /api/quotas': () => resp({ estado: 'erro', mensagem: 'Sem permissão.' }, 403) });
+    await abrir('/quotas');
+    expect(await screen.findByText('Não tem acesso a este ecrã.')).toBeInTheDocument();
+  });
+
+  it('erro da API oferece tentar novamente', async () => {
+    simular({ 'GET /api/quotas': () => resp({ estado: 'erro', mensagem: 'Falhou.' }, 500) });
+    await abrir('/quotas');
+    expect(await screen.findByText('Falhou.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
+  });
+
+  it('a ficha de sócio em atraso liga a B11 (Direção)', async () => {
+    simular();
+    await abrir('/socios/s2');
+    expect(await screen.findByRole('link', { name: 'Registar pagamento em Quotas' })).toHaveAttribute('href', '/quotas');
   });
 });
