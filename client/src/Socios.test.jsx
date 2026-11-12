@@ -347,3 +347,89 @@ describe('B11 Quotas', () => {
     expect(await screen.findByRole('link', { name: 'Registar pagamento em Quotas' })).toHaveAttribute('href', '/quotas');
   });
 });
+
+describe('B11 Quotas: lembrete de quota em atraso', () => {
+  const atraso = (extra = {}) => ({
+    ...QUOTAS,
+    socios_em_atraso: [{ id: 's2', numero: 2, nome: 'Bruno Dias', ultimo_lembrete: null, tem_email: true, ...extra }],
+  });
+  const botao = () => screen.findByRole('button', { name: 'Enviar lembrete a Bruno Dias' });
+  const posts = (mock) => mock.mock.calls.filter(([, o]) => o?.method === 'POST');
+
+  it('sem finanças não mostra o botão', async () => {
+    simular({ 'GET /api/quotas': () => resp({ ...atraso(), pode_editar: false }) });
+    await abrir('/quotas');
+    expect(await screen.findByRole('link', { name: 'Bruno Dias' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Enviar lembrete/ })).not.toBeInTheDocument();
+  });
+
+  it('pede confirmação, envia só o socio_id e atualiza a data', async () => {
+    let ultimo = null;
+    const mock = simular({
+      'GET /api/quotas': () => resp(atraso({ ultimo_lembrete: ultimo })),
+      'POST /api/quotas/lembretes': () => {
+        ultimo = '2026-11-12T10:00:00Z';
+        return resp({ lembrete: { socio_id: 's2', enviado_em: ultimo } }, 201);
+      },
+    });
+    await abrir('/quotas');
+    expect(await screen.findByText('Ainda sem lembrete')).toBeInTheDocument();
+    await userEvent.click(await botao());
+    expect(posts(mock)).toHaveLength(0);
+    expect(screen.getByText('Enviar um lembrete por email a Bruno Dias?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar o lembrete' }));
+    expect(await screen.findByText('Último lembrete: 12 nov 2026')).toBeInTheDocument();
+    expect(screen.getByText('Lembrete enviado a Bruno Dias.')).toBeInTheDocument();
+    expect(JSON.parse(posts(mock)[0][1].body)).toEqual({ socio_id: 's2' });
+  });
+
+  it('avisa na confirmação que já houve lembrete', async () => {
+    simular({ 'GET /api/quotas': () => resp(atraso({ ultimo_lembrete: '2026-11-05T09:00:00Z' })) });
+    await abrir('/quotas');
+    expect(await screen.findByText('Último lembrete: 5 nov 2026')).toBeInTheDocument();
+    await userEvent.click(await botao());
+    expect(screen.getByText('Já foi enviado um lembrete em 5 nov 2026.')).toBeInTheDocument();
+  });
+
+  it('sem email: botão desativado e ligação à ficha', async () => {
+    simular({ 'GET /api/quotas': () => resp(atraso({ tem_email: false })) });
+    await abrir('/quotas');
+    expect(await botao()).toBeDisabled();
+    expect(screen.getByText('Sem email na ficha.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Abrir a ficha de Bruno Dias' })).toHaveAttribute('href', '/socios/s2');
+  });
+
+  it.each([
+    [502, 'envio_falhou', 'Não foi possível enviar o email. Tente novamente.'],
+    [409, 'socio_sem_email', 'O sócio não tem email na ficha.'],
+  ])('erro %s mostra a mensagem do servidor', async (status, codigo, mensagem) => {
+    simular({
+      'GET /api/quotas': () => resp(atraso()),
+      'POST /api/quotas/lembretes': () => resp({ estado: 'erro', codigo, mensagem }, status),
+    });
+    await abrir('/quotas');
+    await userEvent.click(await botao());
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar o lembrete' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(mensagem);
+  });
+
+  it('bloqueia o botão durante o pedido (sem duplo clique)', async () => {
+    let libertar;
+    const mock = simular({
+      'GET /api/quotas': () => resp(atraso()),
+      'POST /api/quotas/lembretes': () =>
+        new Promise((r) => {
+          libertar = () => r(resp({ lembrete: { socio_id: 's2', enviado_em: '2026-11-12T10:00:00Z' } }, 201));
+        }),
+    });
+    await abrir('/quotas');
+    await userEvent.click(await botao());
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar o lembrete' }));
+    const a = await screen.findByRole('button', { name: 'A enviar…' });
+    expect(a).toBeDisabled();
+    await userEvent.click(a);
+    libertar();
+    await screen.findByText('Lembrete enviado a Bruno Dias.');
+    expect(posts(mock)).toHaveLength(1);
+  });
+});

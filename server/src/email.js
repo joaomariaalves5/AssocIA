@@ -133,6 +133,47 @@ export function montarEmailAlertaDocumento({ nome, associacao, descricao, data, 
   return { assunto, texto, html };
 }
 
+const euros = (v) => `${Number(v).toFixed(2).replace('.', ',')} €`;
+
+/** Assunto e corpo (texto e HTML) do lembrete de quota em atraso enviado ao sócio. Sem ligações de pagamento. */
+export function montarEmailLembreteQuota({ nomeSocio, associacao, valor, inicioMandato, fimMandato }) {
+  const assunto = `Quota de sócio em atraso · ${associacao}`;
+  const quota = euros(valor);
+  const mandato = `${formatarData(inicioMandato)} a ${formatarData(fimMandato)}`;
+  const saudacao = `Olá ${String(nomeSocio).split(' ')[0]},`;
+  const frase = `A sua quota de sócio da associação ${associacao}, no valor de ${quota}, relativa ao mandato de ${mandato}, ainda não consta como paga.`;
+  const texto = [
+    saudacao,
+    '',
+    frase,
+    '',
+    'Se já efetuou o pagamento, pode ignorar esta mensagem. Em caso de dúvida, fale com a Direção da associação.',
+    '',
+    `Mensagem enviada pela Direção da associação ${associacao}.`,
+  ].join('\n');
+  const html =
+    `<p>${escapar(saudacao)}</p>` +
+    `<p>${escapar(frase)}</p>` +
+    `<p>Se já efetuou o pagamento, pode ignorar esta mensagem. Em caso de dúvida, fale com a Direção da associação.</p>` +
+    `<p>Mensagem enviada pela Direção da associação ${escapar(associacao)}.</p>`;
+  return { assunto, texto, html };
+}
+
+const DOMINIOS_RESERVADOS = ['example.org', 'example.com', 'example.net', 'exemplo.pt'];
+const SUFIXOS_RESERVADOS = ['.test', '.invalid', '.localhost'];
+
+/**
+ * Guarda contra os dados de exemplo (seed): recusa SEMPRE, em qualquer ambiente, endereços de
+ * domínios reservados (example.org/.com/.net, exemplo.pt e subdomínios, .test, .invalid, .localhost).
+ * Os testes usam um domínio não reservado (ficticio.pt) com envio simulado.
+ */
+export function enderecoPermitido(email) {
+  const dominio = String(email).trim().toLowerCase().split('@').pop();
+  if (!dominio) return false;
+  if (DOMINIOS_RESERVADOS.some((d) => dominio === d || dominio.endsWith(`.${d}`))) return false;
+  return !SUFIXOS_RESERVADOS.some((s) => dominio.endsWith(s) || dominio === s.slice(1));
+}
+
 /**
  * Enviador de emails via API REST do Resend (sem dependências).
  * Lê RESEND_API_KEY e EMAIL_REMETENTE de process.env no momento do envio.

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { exigirMembro, exigirPerfil, exigirFinancas } from './permissoes.js';
 import { mandatoAtual, pagamentosDoMandato, quotaEmDia } from './quota-calculo.js';
 import { hojeEmPortugal } from './urgencia.js';
+import { montarEmailLembreteQuota, enderecoPermitido } from './email.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
@@ -14,6 +15,11 @@ const MSG = {
   semMandato: 'Defina as datas do mandato antes de registar pagamentos.',
   semValor: 'Defina o valor da quota antes de registar pagamentos.',
   duplicado: 'Este sócio já tem a quota do mandato atual registada.',
+  quotaEmDia: 'A quota deste sócio do mandato atual já está paga.',
+  socioInativo: 'Este sócio está inativo, por isso não é possível enviar o lembrete.',
+  semEmail: 'Este sócio não tem email registado.',
+  emailNaoPermitido: 'O endereço de email deste sócio não pode receber mensagens.',
+  envioFalhou: 'Não foi possível enviar o lembrete. Tente novamente mais tarde.',
   inicioBloqueado:
     'Já há pagamentos registados neste mandato, por isso a data de início não pode mudar, a não ser para começar um mandato novo depois do fim do atual. Pode alterar a data de fim e o valor da quota.',
 };
@@ -58,7 +64,7 @@ export function validarMandato(corpo) {
   };
 }
 
-export function criarRotasQuotas(supabase, { hoje = () => hojeEmPortugal() } = {}) {
+export function criarRotasQuotas(supabase, { hoje = () => hojeEmPortugal(), enviarEmail } = {}) {
   const router = Router();
   const membro = exigirMembro(supabase);
   // Ler: Direção. Escrever: Direção com acesso a finanças.
@@ -84,14 +90,34 @@ export function criarRotasQuotas(supabase, { hoje = () => hojeEmPortugal() } = {
       if (definido(m)) {
         const { data, error } = await supabase
           .from('socio')
-          .select('id, numero, nome, estado')
+          .select('id, numero, nome, estado, email')
           .eq('associacao_id', assocId);
         if (error) throw error;
         const pagos = await pagamentosDoMandato(supabase, assocId, m.inicio);
+        const { data: lembretes, error: e2 } = await supabase
+          .from('lembrete_quota')
+          .select('socio_id, enviado_em')
+          .eq('associacao_id', assocId)
+          .eq('inicio_mandato', m.inicio);
+        if (e2) throw e2;
+        // Último lembrete do mandato atual, por sócio.
+        const ultimos = new Map();
+        for (const l of lembretes ?? []) {
+          const t = new Date(l.enviado_em).getTime();
+          if (!ultimos.has(l.socio_id) || t > ultimos.get(l.socio_id).t) {
+            ultimos.set(l.socio_id, { t, iso: new Date(l.enviado_em).toISOString() });
+          }
+        }
         emAtraso = (data ?? [])
           .filter((s) => s.estado === 'ativo' && !quotaEmDia(s.id, pagos))
           .sort((a, b) => a.numero - b.numero)
-          .map((s) => ({ id: s.id, numero: s.numero, nome: s.nome }));
+          .map((s) => ({
+            id: s.id,
+            numero: s.numero,
+            nome: s.nome,
+            ultimo_lembrete: ultimos.get(s.id)?.iso ?? null,
+            tem_email: typeof s.email === 'string' && s.email.trim() !== '',
+          }));
       }
       return res.json({
         mandato: { inicio: m.inicio, fim: m.fim },
@@ -172,6 +198,82 @@ export function criarRotasQuotas(supabase, { hoje = () => hojeEmPortugal() } = {
           registado_em: data.registado_em,
         },
       });
+    } catch (e) {
+      return next(e);
+    }
+  });
+
+  // Lembrete manual: só a Direção com acesso a finanças, nunca automático. Sem limite de reenvios.
+  router.post('/lembretes', membro, escrever, async (req, res, next) => {
+    try {
+      if (!corpoValido(req, res)) return undefined;
+      const { socio_id: socioId } = req.body;
+      if (typeof socioId !== 'string' || !UUID.test(socioId)) {
+        return erro(res, 404, MSG.socioInexistente, 'socio_nao_encontrado');
+      }
+      const assocId = req.membro.associacaoId;
+      const m = await mandatoAtual(supabase, assocId);
+      if (!definido(m)) return erro(res, 409, MSG.semMandato, 'mandato_nao_definido');
+      if (!(m.valorQuota > 0)) return erro(res, 409, MSG.semValor, 'valor_quota_nao_definido');
+
+      const id = socioId.toLowerCase();
+      const { data: socio, error: e1 } = await supabase
+        .from('socio')
+        .select('id, nome, email, estado')
+        .eq('id', id)
+        .eq('associacao_id', assocId)
+        .maybeSingle();
+      if (e1) throw e1;
+      if (!socio) return erro(res, 404, MSG.socioInexistente, 'socio_nao_encontrado');
+      if (socio.estado !== 'ativo') return erro(res, 409, MSG.socioInativo, 'socio_inativo');
+
+      const pagos = await pagamentosDoMandato(supabase, assocId, m.inicio);
+      if (quotaEmDia(id, pagos)) return erro(res, 409, MSG.quotaEmDia, 'quota_em_dia');
+
+      const para = typeof socio.email === 'string' ? socio.email.trim() : '';
+      if (!para) return erro(res, 409, MSG.semEmail, 'socio_sem_email');
+      if (!enderecoPermitido(para)) return erro(res, 409, MSG.emailNaoPermitido, 'email_nao_permitido');
+
+      const { data: assoc, error: e2 } = await supabase
+        .from('associacao')
+        .select('nome')
+        .eq('id', assocId)
+        .maybeSingle();
+      if (e2) throw e2;
+
+      // Envia primeiro: se falhar, nada é gravado.
+      try {
+        if (!enviarEmail) throw new Error('email_nao_configurado');
+        await enviarEmail({
+          para,
+          ...montarEmailLembreteQuota({
+            nomeSocio: socio.nome,
+            associacao: assoc?.nome ?? 'a associação',
+            valor: m.valorQuota,
+            inicioMandato: m.inicio,
+            fimMandato: m.fim,
+          }),
+        });
+      } catch {
+        return erro(res, 502, MSG.envioFalhou, 'envio_falhou');
+      }
+
+      const { data, error } = await supabase
+        .from('lembrete_quota')
+        .insert({
+          associacao_id: assocId,
+          socio_id: id,
+          inicio_mandato: m.inicio,
+          enviado_por: req.utilizador.id,
+          enviado_em: new Date().toISOString(),
+        })
+        .select('socio_id, enviado_em')
+        .single();
+      if (error) {
+        console.error('Lembrete de quota: o email já saiu mas o registo não foi gravado.');
+        throw error;
+      }
+      return res.status(201).json({ lembrete: { socio_id: data.socio_id, enviado_em: data.enviado_em } });
     } catch (e) {
       return next(e);
     }

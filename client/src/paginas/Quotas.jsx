@@ -121,7 +121,96 @@ function FormularioMandato({ dados, onGuardado }) {
   );
 }
 
-function LinhaAtraso({ socio, editar, bloqueado, hoje, onRegistar }) {
+const MSG_SEM_PERMISSAO_LEMBRETE = 'Não tem permissão para enviar lembretes.';
+
+// Lembrete por email: só com confirmação, um sócio de cada vez.
+function Lembrete({ socio, onEnviar }) {
+  const [aConfirmar, setAConfirmar] = useState(false);
+  const [aEnviar, setAEnviar] = useState(false);
+  const [erro, setErro] = useState('');
+  const [feito, setFeito] = useState('');
+  const semEmail = socio.tem_email === false;
+  const ultimo = socio.ultimo_lembrete ? formatarData(socio.ultimo_lembrete) : '';
+
+  async function enviar() {
+    if (aEnviar) return;
+    setErro('');
+    setFeito('');
+    setAEnviar(true);
+    const r = await onEnviar(socio);
+    setAEnviar(false);
+    setAConfirmar(false);
+    if (r.ok) setFeito(`Lembrete enviado a ${socio.nome}.`);
+    else setErro(r.mensagem);
+  }
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-black/10 pt-3">
+      <p className="text-sm text-cinza">{ultimo ? `Último lembrete: ${ultimo}` : 'Ainda sem lembrete'}</p>
+      {semEmail && (
+        <p className="text-sm">
+          <span className="font-semibold text-perigo">Sem email na ficha.</span>{' '}
+          <Link to={`/socios/${encodeURIComponent(socio.id)}`} className={CLASSE_LIGACAO}>
+            Abrir a ficha de {socio.nome}
+          </Link>
+        </p>
+      )}
+      {!aConfirmar && (
+        <div>
+          <button
+            type="button"
+            onClick={() => {
+              setFeito('');
+              setErro('');
+              setAConfirmar(true);
+            }}
+            disabled={semEmail}
+            aria-label={`Enviar lembrete a ${socio.nome}`}
+            className={`h-11 rounded-full border border-texto px-6 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`}
+          >
+            Enviar lembrete
+          </button>
+        </div>
+      )}
+      {aConfirmar && (
+        <div role="group" aria-label={`Confirmar lembrete a ${socio.nome}`} className="flex flex-col gap-2 rounded-2xl bg-black/5 p-3">
+          <p className="text-sm font-semibold">Enviar um lembrete por email a {socio.nome}?</p>
+          {ultimo && <p className="text-sm text-cinza">Já foi enviado um lembrete em {ultimo}.</p>}
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={enviar}
+              disabled={aEnviar}
+              className={`h-11 rounded-full bg-texto px-6 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`}
+            >
+              {aEnviar ? 'A enviar…' : 'Enviar o lembrete'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setAConfirmar(false)}
+              disabled={aEnviar}
+              className={`h-11 rounded-full border border-black/15 px-6 text-sm font-semibold disabled:opacity-50 ${FOCO}`}
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
+      {erro && (
+        <p role="alert" className="text-sm text-perigo">
+          {erro}
+        </p>
+      )}
+      {feito && (
+        <p role="status" className="text-sm text-verde">
+          {feito}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function LinhaAtraso({ socio, editar, bloqueado, hoje, onRegistar, onEnviarLembrete }) {
   const [data, setData] = useState(hoje);
   const [erro, setErro] = useState('');
   const [aGuardar, setAGuardar] = useState(false);
@@ -138,7 +227,8 @@ function LinhaAtraso({ socio, editar, bloqueado, hoje, onRegistar }) {
   }
 
   return (
-    <li className="flex flex-col gap-3 rounded-2xl border border-black/10 p-4 sm:flex-row sm:items-end sm:justify-between">
+    <li className="flex flex-col gap-3 rounded-2xl border border-black/10 p-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
         <p className="text-sm text-cinza">Sócio n.º {socio.numero}</p>
         <h3 className="text-lg font-bold">
@@ -181,6 +271,8 @@ function LinhaAtraso({ socio, editar, bloqueado, hoje, onRegistar }) {
           )}
         </div>
       )}
+      </div>
+      {editar && <Lembrete socio={socio} onEnviar={onEnviarLembrete} />}
     </li>
   );
 }
@@ -241,6 +333,23 @@ export default function Quotas() {
         await carregar();
       }
       return { ok: false, mensagem: mensagemDeErro(erro, MSG_SEM_PERMISSAO_ESCRITA) };
+    }
+  }
+
+  async function enviarLembrete(socio) {
+    setAviso('');
+    try {
+      await apiFetch('/api/quotas/lembretes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ socio_id: socio.id }),
+      });
+      await carregar();
+      return { ok: true };
+    } catch (erro) {
+      if (erro instanceof NaoAutorizado) return { ok: false, mensagem: '' };
+      if (erro instanceof ErroApi && erro.corpo?.codigo === 'quota_em_dia') await carregar();
+      return { ok: false, mensagem: mensagemDeErro(erro, MSG_SEM_PERMISSAO_LEMBRETE) };
     }
   }
 
@@ -345,6 +454,7 @@ export default function Quotas() {
                       bloqueado={bloqueado}
                       hoje={hoje}
                       onRegistar={registar}
+                      onEnviarLembrete={enviarLembrete}
                     />
                   ))}
                 </ul>
