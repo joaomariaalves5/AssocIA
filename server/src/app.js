@@ -12,6 +12,8 @@ export function criarApp({
   enviarEmail = criarEnviadorResend(),
   urlCliente = () => process.env.URL_CLIENTE,
   hoje,
+  lerDocumento,
+  gemini,
 } = {}) {
   const app = express();
   app.use(express.json());
@@ -66,7 +68,7 @@ export function criarApp({
   app.use('/api', criarRotasConvites(supabase, { enviarEmail, urlCliente }));
 
   app.use('/api/eventos', criarRotasEventos(supabase));
-  app.use('/api/documentos', criarRotasDocumentos(supabase));
+  app.use('/api/documentos', criarRotasDocumentos(supabase, { lerDocumento, gemini, ...(hoje ? { hoje } : {}) }));
 
   app.use((_req, res) => {
     res.status(404).json({ estado: 'erro', mensagem: 'Recurso não encontrado.' });

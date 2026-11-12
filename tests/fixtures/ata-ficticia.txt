@@ -1,0 +1,7 @@
+Ata n.º 3 da Assembleia Geral (documento fictício para testes)
+Associação Exemplo, sem dados reais.
+
+Ponto 1: Aprovação do plano de atividades para 2027.
+Ponto 2: A convocatória da AG de 7 de março de 2027 deve ser enviada até 20 de fevereiro de 2027.
+Ponto 3: O relatório de contas de 2026 deve ser entregue à Direção até ao final de janeiro.
+Ponto 4: Ficou decidido que a quota anual se mantém igual.

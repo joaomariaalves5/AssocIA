@@ -119,7 +119,7 @@ describe('B5 Documentos', () => {
     expect(await screen.findByText('Carregado por Rui Fernandes (Mesa da AG) · 12 nov')).toBeInTheDocument();
     expect(screen.getByText('Ata de outubro')).toBeInTheDocument();
     expect(screen.getByText(/ata-outubro\.pdf · PDF · 1,2 MB/)).toBeInTheDocument();
-    expect(screen.getByText(/As propostas da IA aparecem aqui/)).toBeInTheDocument();
+    expect(screen.getByText('Use apenas documentos fictícios ou sem dados pessoais.')).toBeInTheDocument();
   });
 
   it('mostra o rótulo do tipo vindo da API, mesmo que não possa ser carregado por quem vê', async () => {
@@ -224,5 +224,140 @@ describe('B5 Documentos', () => {
     simular({ 'GET /api/documentos': () => erro(403, 'sem_permissao', 'Sem permissão.') });
     await abrir();
     expect(await screen.findByRole('heading', { name: 'Sem permissão' })).toBeInTheDocument();
+  });
+});
+
+const PROPOSTAS = [
+  {
+    id: 'p1',
+    documento_id: 'd1',
+    descricao: 'Entregar o RCBE',
+    data: '2026-12-31',
+    trecho_origem: 'A direção compromete-se a entregar o RCBE até 31 de dezembro.',
+    inferida: false,
+    estado: 'pendente',
+  },
+  {
+    id: 'p2',
+    documento_id: 'd1',
+    descricao: 'Renovar o seguro',
+    data: '2027-03-01',
+    trecho_origem: 'O seguro será renovado no início de março.',
+    inferida: true,
+    estado: 'pendente',
+  },
+];
+const LIDO = { ...DOC, estado_leitura: 'lido', total_propostas: 2 };
+const POR_LER = { ...DOC, estado_leitura: 'por_ler', total_propostas: 0 };
+const lista = (documentos) => () => resp({ documentos, tipos: TIPOS, limites: LIMITES });
+
+describe('B5 propostas da IA', () => {
+  it('mostra etiqueta, descrição, data, trecho e "verifique" só nas inferidas', async () => {
+    simular({
+      'GET /api/documentos': lista([LIDO]),
+      'GET /api/documentos/d1/propostas': () =>
+        resp({ documento_id: 'd1', estado_leitura: 'lido', propostas: PROPOSTAS }),
+    });
+    await abrir();
+    expect(await screen.findByText('Entregar o RCBE')).toBeInTheDocument();
+    expect(screen.getAllByText('Proposta da IA')).toHaveLength(2);
+    expect(screen.getByText(/31 dez 2026/)).toBeInTheDocument();
+    expect(screen.getByText(/A direção compromete-se a entregar o RCBE/)).toBeInTheDocument();
+    expect(screen.getAllByText('verifique')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: /Confirmar|Rejeitar/ })).not.toBeInTheDocument();
+  });
+
+  it('Direção vê "Ler com IA" em documento por ler, mas não em documento lido', async () => {
+    simular({ 'GET /api/documentos': lista([POR_LER]) });
+    await abrir();
+    expect(await screen.findByRole('button', { name: /Ler com IA/ })).toBeInTheDocument();
+  });
+
+  it('não mostra "Ler com IA" quando já foi lido', async () => {
+    simular({
+      'GET /api/documentos': lista([LIDO]),
+      'GET /api/documentos/d1/propostas': () => resp({ propostas: PROPOSTAS }),
+    });
+    await abrir();
+    await screen.findByText('Entregar o RCBE');
+    expect(screen.queryByRole('button', { name: /Ler com IA/ })).not.toBeInTheDocument();
+  });
+
+  it('Mesa da AG só vê o botão nos documentos que carregou', async () => {
+    const meu = { ...POR_LER, id: 'd2', titulo: 'Meu', carregado_por: 'u1' };
+    simular({ 'GET /api/documentos': lista([POR_LER, meu]) }, 'mesa_ag');
+    await abrir();
+    const botoes = await screen.findAllByRole('button', { name: /Ler com IA/ });
+    expect(botoes).toHaveLength(1);
+    expect(botoes[0]).toHaveAccessibleName('Ler com IA Meu');
+  });
+
+  it('Colaborador não vê o botão nem a secção', async () => {
+    simular({ 'GET /api/documentos': lista([POR_LER]) }, 'colaborador');
+    await abrir();
+    await screen.findByText('Ata de outubro');
+    expect(screen.queryByRole('button', { name: /Ler com IA/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Propostas da IA' })).not.toBeInTheDocument();
+  });
+
+  it('mostra "A ler…", bloqueia duplo clique e depois mostra as propostas', async () => {
+    let concluir;
+    const mock = simular({
+      'GET /api/documentos': lista([POR_LER]),
+      'POST /api/documentos/d1/ler': () =>
+        new Promise((r) => {
+          concluir = () =>
+            r(resp({ estado: 'ok', documento_id: 'd1', estado_leitura: 'lido', propostas: PROPOSTAS }));
+        }),
+    });
+    await abrir();
+    const botao = await screen.findByRole('button', { name: /Ler com IA/ });
+    await userEvent.click(botao);
+    await userEvent.click(botao);
+    expect(await screen.findByRole('button', { name: /A ler/ })).toBeDisabled();
+    expect(mock.mock.calls.filter(([, o]) => o?.method === 'POST')).toHaveLength(1);
+    concluir();
+    expect(await screen.findByText('Entregar o RCBE')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Ler com IA/ })).not.toBeInTheDocument();
+  });
+
+  it('erro da API mostra "Não foi possível ler o documento." sem propostas', async () => {
+    simular({
+      'GET /api/documentos': lista([POR_LER]),
+      'POST /api/documentos/d1/ler': () => erro(502, 'gemini_falhou', 'Falha do serviço.'),
+    });
+    await abrir();
+    await userEvent.click(await screen.findByRole('button', { name: /Ler com IA/ }));
+    expect(await screen.findByText('Não foi possível ler o documento.')).toBeInTheDocument();
+    expect(screen.queryByText('Proposta da IA')).not.toBeInTheDocument();
+  });
+
+  it('documento com leitura falhada mostra o erro ao abrir o ecrã', async () => {
+    simular({ 'GET /api/documentos': lista([{ ...DOC, estado_leitura: 'falhou', total_propostas: 0 }]) });
+    await abrir();
+    expect(await screen.findByText('Não foi possível ler o documento.')).toBeInTheDocument();
+  });
+
+  it('PDF digitalizado mostra a mensagem do servidor', async () => {
+    simular({
+      'GET /api/documentos': lista([POR_LER]),
+      'POST /api/documentos/d1/ler': () =>
+        erro(422, 'sem_texto', 'O PDF parece digitalizado e não tem texto legível.'),
+    });
+    await abrir();
+    await userEvent.click(await screen.findByRole('button', { name: /Ler com IA/ }));
+    expect(await screen.findByText('Não foi possível ler o documento.')).toBeInTheDocument();
+    expect(screen.getByText('O PDF parece digitalizado e não tem texto legível.')).toBeInTheDocument();
+  });
+
+  it('leitura sem propostas mostra mensagem própria', async () => {
+    simular({
+      'GET /api/documentos': lista([POR_LER]),
+      'POST /api/documentos/d1/ler': () =>
+        resp({ estado: 'ok', documento_id: 'd1', estado_leitura: 'lido', propostas: [] }),
+    });
+    await abrir();
+    await userEvent.click(await screen.findByRole('button', { name: /Ler com IA/ }));
+    expect(await screen.findByText('A IA não encontrou prazos neste documento.')).toBeInTheDocument();
   });
 });
