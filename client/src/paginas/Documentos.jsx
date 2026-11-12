@@ -69,32 +69,189 @@ function podeLer(documento, perfis, utilizadorId) {
   return perfis.includes('mesa_ag') && !!utilizadorId && documento.carregado_por === utilizadorId;
 }
 
-function Proposta({ proposta }) {
+const MSG_DECISAO_FALHOU = 'Não foi possível concluir a ação. Tente novamente.';
+const MSG_SEM_PERMISSAO_DECIDIR = 'Não tem permissão para decidir as propostas deste documento.';
+const PADRAO_DATA_ISO = /^\d{4}-\d{2}-\d{2}$/;
+
+function podeDecidir(documento, perfis, utilizadorId) {
+  if (perfis.includes('direcao')) return true;
+  return perfis.includes('mesa_ag') && !!utilizadorId && documento.carregado_por === utilizadorId;
+}
+
+function validarEdicao(descricao, data) {
+  const campos = {};
+  if (!descricao.trim()) campos.descricao = 'Indique a descrição do prazo.';
+  if (!PADRAO_DATA_ISO.test(data) || !formatarData(data)) campos.data = 'Indique uma data válida.';
+  return campos;
+}
+
+const BOTAO_BASE = `h-11 rounded-full px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50 ${FOCO}`;
+
+function Proposta({ proposta, permitirDecidir, onGuardar, onConfirmar, onRejeitar }) {
+  const [aEditar, setAEditar] = useState(false);
+  const [descricao, setDescricao] = useState(proposta.descricao);
+  const [data, setData] = useState(proposta.data ?? '');
+  const [campos, setCampos] = useState({});
+  const [erro, setErro] = useState('');
+  const [aDecidir, setADecidir] = useState(false);
+  const botaoEditar = useRef(null);
+  const veioDaEdicao = useRef(false);
+
+  useEffect(() => {
+    if (!aEditar && veioDaEdicao.current) {
+      veioDaEdicao.current = false;
+      botaoEditar.current?.focus();
+    }
+  }, [aEditar]);
+
+  function abrirEdicao() {
+    setDescricao(proposta.descricao);
+    setData(proposta.data ?? '');
+    setCampos({});
+    setErro('');
+    setAEditar(true);
+  }
+
+  function fecharEdicao() {
+    veioDaEdicao.current = true;
+    setAEditar(false);
+  }
+
+  async function executar(acao) {
+    setADecidir(true);
+    setErro('');
+    try {
+      return await acao();
+    } finally {
+      setADecidir(false);
+    }
+  }
+
+  async function guardar(evento) {
+    evento.preventDefault();
+    if (aDecidir) return;
+    const problemas = validarEdicao(descricao, data);
+    setCampos(problemas);
+    if (Object.keys(problemas).length) return;
+    const resultado = await executar(() => onGuardar(proposta, { descricao: descricao.trim(), data }));
+    if (resultado?.ok) {
+      fecharEdicao();
+    } else {
+      setCampos(resultado?.campos ?? {});
+      setErro(resultado?.campos ? '' : (resultado?.mensagem ?? ''));
+    }
+  }
+
+  async function decidir(acao) {
+    if (aDecidir) return;
+    const resultado = await executar(() => acao(proposta));
+    if (resultado && !resultado.ok) setErro(resultado.mensagem);
+  }
+
   return (
     <li className="rounded-2xl border border-black/10 p-4">
       <p className="mb-2 inline-block rounded-full bg-verde-claro px-3 py-1 text-xs font-semibold text-verde">
         Proposta da IA
       </p>
-      <p className="font-semibold">{proposta.descricao}</p>
-      <p className="text-sm text-cinza">
-        {formatarData(proposta.data)}
-        {proposta.inferida && (
-          <span className="ml-2 rounded-full bg-perigo/10 px-2 py-0.5 text-xs font-semibold text-perigo">
-            verifique
-          </span>
-        )}
-      </p>
+      {aEditar ? (
+        <form
+          onSubmit={guardar}
+          noValidate
+          aria-label={`Editar proposta ${proposta.descricao}`}
+          className="flex flex-col gap-3"
+        >
+          <Campo
+            etiqueta="Descrição"
+            value={descricao}
+            autoFocus
+            onChange={(e) => setDescricao(e.target.value)}
+            erro={campos.descricao}
+          />
+          <Campo
+            etiqueta="Data"
+            type="date"
+            value={data}
+            onChange={(e) => setData(e.target.value)}
+            erro={campos.data}
+          />
+          <ErroGeral mensagem={erro} />
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={aDecidir} className={`${BOTAO_BASE} bg-texto text-white`}>
+              {aDecidir ? 'A guardar…' : 'Guardar'}
+            </button>
+            <button
+              type="button"
+              disabled={aDecidir}
+              onClick={fecharEdicao}
+              className={`${BOTAO_BASE} border border-black/15`}
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      ) : (
+        <>
+          <p className="font-semibold">{proposta.descricao}</p>
+          <p className="text-sm text-cinza">
+            {formatarData(proposta.data)}
+            {proposta.inferida && (
+              <span className="ml-2 rounded-full bg-perigo/10 px-2 py-0.5 text-xs font-semibold text-perigo">
+                verifique
+              </span>
+            )}
+          </p>
+        </>
+      )}
       <blockquote className="mt-3 border-l-4 border-verde bg-fundo px-4 py-3 text-base text-texto">
         <p className="mb-1 text-xs font-semibold text-cinza">Trecho de origem</p>
         {`“${proposta.trecho_origem}”`}
       </blockquote>
+      {permitirDecidir && !aEditar && (
+        <div className="mt-3">
+          <ErroGeral mensagem={erro} />
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={aDecidir}
+              onClick={() => decidir(onConfirmar)}
+              aria-label={`Confirmar ${proposta.descricao}`}
+              className={`${BOTAO_BASE} bg-verde text-white`}
+            >
+              {aDecidir ? 'A guardar…' : 'Confirmar'}
+            </button>
+            <button
+              type="button"
+              ref={botaoEditar}
+              disabled={aDecidir}
+              onClick={abrirEdicao}
+              aria-label={`Editar ${proposta.descricao}`}
+              className={`${BOTAO_BASE} border border-black/15`}
+            >
+              Editar
+            </button>
+            <button
+              type="button"
+              disabled={aDecidir}
+              onClick={() => decidir(onRejeitar)}
+              aria-label={`Rejeitar ${proposta.descricao}`}
+              className={`${BOTAO_BASE} border border-perigo/40 text-perigo`}
+            >
+              Rejeitar
+            </button>
+          </div>
+        </div>
+      )}
     </li>
   );
 }
 
-function PropostasDoDocumento({ documento, leitura, propostas }) {
+function PropostasDoDocumento({ documento, leitura, propostas, aviso, permitirDecidir, acoes }) {
   const nome = documento.titulo || documento.nome_ficheiro;
   const falhou = leitura?.fase === 'erro' || (!leitura && documento.estado_leitura === 'falhou');
+  const refAviso = useRef(null);
+  useEffect(() => {
+    if (aviso) refAviso.current?.focus();
+  }, [aviso]);
   let corpo = null;
   if (falhou) {
     corpo = (
@@ -107,17 +264,36 @@ function PropostasDoDocumento({ documento, leitura, propostas }) {
     corpo = (
       <ul className="flex flex-col gap-3">
         {propostas.map((p) => (
-          <Proposta key={p.id} proposta={p} />
+          <Proposta
+            key={p.id}
+            proposta={p}
+            permitirDecidir={permitirDecidir}
+            onGuardar={acoes.guardar}
+            onConfirmar={acoes.confirmar}
+            onRejeitar={acoes.rejeitar}
+          />
         ))}
       </ul>
     );
-  } else if (documento.estado_leitura === 'lido' && propostas && propostas.length === 0) {
+  } else if (!aviso && documento.estado_leitura === 'lido' && propostas && propostas.length === 0) {
     corpo = <Nota>A IA não encontrou prazos neste documento.</Nota>;
   }
-  if (!corpo) return null;
+  if (!corpo && !aviso) return null;
   return (
     <div className="mb-5">
       <h3 className="mb-2 text-base font-bold">{nome}</h3>
+      {aviso && (
+        <p
+          ref={refAviso}
+          tabIndex={-1}
+          role={aviso.tipo === 'erro' ? 'alert' : 'status'}
+          className={`mb-3 rounded-2xl px-4 py-3 text-sm ${
+            aviso.tipo === 'erro' ? 'bg-perigo/10 text-perigo' : 'bg-verde-claro text-verde'
+          }`}
+        >
+          {aviso.texto}
+        </p>
+      )}
       {corpo}
     </div>
   );
@@ -186,6 +362,7 @@ export default function Documentos() {
   const [aAbrirId, setAAbrirId] = useState(null);
   const [leituras, setLeituras] = useState({});
   const [propostas, setPropostas] = useState({});
+  const [avisos, setAvisos] = useState({});
   const aLerRef = useRef(new Set());
   const pedidasRef = useRef(new Set());
   const perfis = dados.perfis ?? [];
@@ -270,6 +447,109 @@ export default function Documentos() {
       }
     });
   }, [estado.documentos, estado.fase, veIA]);
+
+  function quemDecidiu() {
+    const chave = perfis.includes('direcao') ? 'direcao' : 'mesa_ag';
+    const rotulo = dados.perfis_detalhe?.find((p) => p.chave === chave)?.rotulo;
+    const nome = dados.utilizador?.nome;
+    if (!nome) return '';
+    return rotulo ? `${nome} (${rotulo})` : nome;
+  }
+
+  function avisar(documentoId, tipo, texto) {
+    setAvisos((a) => ({ ...a, [documentoId]: { tipo, texto, id: Date.now() } }));
+  }
+
+  async function recarregarPropostas(documentoId) {
+    try {
+      const resposta = await apiFetch(`/api/documentos/${encodeURIComponent(documentoId)}/propostas`);
+      const corpo = await resposta.json().catch(() => ({}));
+      setPropostas((p) => ({ ...p, [documentoId]: corpo.propostas ?? [] }));
+    } catch {
+      // mantém a lista atual
+    }
+  }
+
+  function removerProposta(documentoId, propostaId) {
+    setPropostas((p) => ({ ...p, [documentoId]: (p[documentoId] ?? []).filter((x) => x.id !== propostaId) }));
+  }
+
+  async function pedirDecisao(proposta, sufixo, metodo, corpo) {
+    const base = `/api/documentos/${encodeURIComponent(proposta.documento_id)}/propostas/${encodeURIComponent(proposta.id)}`;
+    const opcoes = { method: metodo };
+    if (corpo) {
+      opcoes.body = JSON.stringify(corpo);
+      opcoes.headers = { 'Content-Type': 'application/json' };
+    }
+    const resposta = await apiFetch(`${base}${sufixo}`, opcoes);
+    return resposta.json().catch(() => ({}));
+  }
+
+  // 403, 404 e 409: explica o que aconteceu e atualiza a lista de pendentes.
+  function tratarErroDecisao(erro, proposta) {
+    if (erro instanceof NaoAutorizado) return { ok: false, mensagem: '' };
+    if (erro instanceof ErroApi && [403, 404, 409].includes(erro.status)) {
+      const texto = erro.status === 403 ? MSG_SEM_PERMISSAO_DECIDIR : erro.message || MSG_DECISAO_FALHOU;
+      avisar(proposta.documento_id, 'erro', texto);
+      recarregarPropostas(proposta.documento_id);
+      // O aviso do documento já mostra o texto; evita repeti-lo na proposta.
+      return { ok: false, mensagem: '' };
+    }
+    return { ok: false, mensagem: mensagemDeErro(erro) || MSG_DECISAO_FALHOU };
+  }
+
+  const acoes = {
+    async guardar(proposta, alteracoes) {
+      try {
+        const corpo = await pedirDecisao(proposta, '', 'PATCH', alteracoes);
+        const nova = corpo.proposta ?? { ...alteracoes, inferida: false };
+        setPropostas((p) => ({
+          ...p,
+          [proposta.documento_id]: (p[proposta.documento_id] ?? []).map((x) =>
+            x.id === proposta.id ? { ...x, ...nova } : x,
+          ),
+        }));
+        return { ok: true };
+      } catch (erro) {
+        if (erro instanceof ErroApi && erro.status === 400 && erro.corpo?.campos) {
+          return { ok: false, campos: erro.corpo.campos, mensagem: erro.message };
+        }
+        return tratarErroDecisao(erro, proposta);
+      }
+    },
+    async confirmar(proposta) {
+      try {
+        const corpo = await pedirDecisao(proposta, '/confirmar', 'POST');
+        const prazo = corpo.prazo ?? {};
+        const data = formatarData(prazo.data ?? proposta.data);
+        const quem = quemDecidiu();
+        removerProposta(proposta.documento_id, proposta.id);
+        avisar(
+          proposta.documento_id,
+          'ok',
+          `Prazo "${prazo.descricao ?? proposta.descricao}"${data ? ` (${data})` : ''} confirmado${quem ? ` por ${quem}` : ''}.`,
+        );
+        return { ok: true };
+      } catch (erro) {
+        return tratarErroDecisao(erro, proposta);
+      }
+    },
+    async rejeitar(proposta) {
+      try {
+        await pedirDecisao(proposta, '/rejeitar', 'POST');
+        const quem = quemDecidiu();
+        removerProposta(proposta.documento_id, proposta.id);
+        avisar(
+          proposta.documento_id,
+          'ok',
+          `Proposta "${proposta.descricao}" rejeitada${quem ? ` por ${quem}` : ''}.`,
+        );
+        return { ok: true };
+      } catch (erro) {
+        return tratarErroDecisao(erro, proposta);
+      }
+    },
+  };
 
   async function ler(documento) {
     if (aLerRef.current.has(documento.id)) return;
@@ -419,7 +699,15 @@ export default function Documentos() {
                 {Object.values(leituras).some((l) => l.fase === 'a_ler') ? 'A ler…' : ''}
               </p>
               {estado.documentos.map((d) => (
-                <PropostasDoDocumento key={d.id} documento={d} leitura={leituras[d.id]} propostas={propostas[d.id]} />
+                <PropostasDoDocumento
+                  key={d.id}
+                  documento={d}
+                  leitura={leituras[d.id]}
+                  propostas={propostas[d.id]}
+                  aviso={avisos[d.id]}
+                  permitirDecidir={podeDecidir(d, perfis, utilizadorId)}
+                  acoes={acoes}
+                />
               ))}
             </section>
           )}

@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -264,7 +264,7 @@ describe('B5 propostas da IA', () => {
     expect(screen.getByText(/31 dez 2026/)).toBeInTheDocument();
     expect(screen.getByText(/A direção compromete-se a entregar o RCBE/)).toBeInTheDocument();
     expect(screen.getAllByText('verifique')).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: /Confirmar|Rejeitar/ })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^Confirmar/ })).toHaveLength(2);
   });
 
   it('Direção vê "Ler com IA" em documento por ler, mas não em documento lido', async () => {
@@ -359,5 +359,163 @@ describe('B5 propostas da IA', () => {
     await abrir();
     await userEvent.click(await screen.findByRole('button', { name: /Ler com IA/ }));
     expect(await screen.findByText('A IA não encontrou prazos neste documento.')).toBeInTheDocument();
+  });
+});
+
+describe('B5 decidir propostas', () => {
+  const GET_PROPOSTAS = (itens = PROPOSTAS) => () =>
+    resp({ documento_id: 'd1', estado_leitura: 'lido', propostas: itens });
+  const base = (extra = {}) => ({
+    'GET /api/documentos': lista([LIDO]),
+    'GET /api/documentos/d1/propostas': GET_PROPOSTAS(),
+    ...extra,
+  });
+
+  it('confirmar cria o prazo, tira a proposta da lista e mostra quem confirmou', async () => {
+    const mock = simular(
+      base({
+        'POST /api/documentos/d1/propostas/p1/confirmar': () =>
+          resp({ prazo: { id: 'z1', descricao: 'Entregar o RCBE', data: '2026-12-31' }, proposta: {} }, 201),
+      }),
+    );
+    await abrir();
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmar Entregar o RCBE' }));
+    expect(await screen.findByText(/confirmado por Inês Martins \(direcao\)/)).toBeInTheDocument();
+    expect(screen.getByText(/31 dez 2026\) confirmado/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Confirmar Entregar o RCBE' })).not.toBeInTheDocument();
+    expect(screen.getByText('Renovar o seguro')).toBeInTheDocument();
+    expect(mock.mock.calls.some(([u, o]) => u.endsWith('/p1/confirmar') && o.method === 'POST')).toBe(true);
+  });
+
+  it('rejeitar tira a proposta da lista e mostra a confirmação', async () => {
+    simular(base({ 'POST /api/documentos/d1/propostas/p2/rejeitar': () => resp({ proposta: {} }) }));
+    await abrir();
+    await userEvent.click(await screen.findByRole('button', { name: 'Rejeitar Renovar o seguro' }));
+    expect(await screen.findByText(/Proposta "Renovar o seguro" rejeitada por Inês Martins/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rejeitar Renovar o seguro' })).not.toBeInTheDocument();
+    expect(screen.getByText('Entregar o RCBE')).toBeInTheDocument();
+  });
+
+  it('editar e guardar altera a proposta e o "verifique" desaparece', async () => {
+    const mock = simular(
+      base({
+        'PATCH /api/documentos/d1/propostas/p2': () =>
+          resp({
+            proposta: { ...PROPOSTAS[1], descricao: 'Renovar o seguro da sede', data: '2027-03-15', inferida: false },
+          }),
+      }),
+    );
+    await abrir();
+    expect(await screen.findByText('verifique')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Editar Renovar o seguro' }));
+    const descricao = screen.getByLabelText('Descrição');
+    expect(descricao).toHaveFocus();
+    await userEvent.clear(descricao);
+    await userEvent.type(descricao, 'Renovar o seguro da sede');
+    fireEvent.change(screen.getByLabelText('Data'), { target: { value: '2027-03-15' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Renovar o seguro da sede')).toBeInTheDocument();
+    expect(screen.getByText(/15 mar 2027/)).toBeInTheDocument();
+    expect(screen.queryByText('verifique')).not.toBeInTheDocument();
+    const corpo = JSON.parse(mock.mock.calls.find(([, o]) => o?.method === 'PATCH')[1].body);
+    expect(corpo).toEqual({ descricao: 'Renovar o seguro da sede', data: '2027-03-15' });
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Editar Renovar o seguro da sede' })).toHaveFocus(),
+    );
+  });
+
+  it('validação local e erros por campo da API', async () => {
+    simular(
+      base({
+        'PATCH /api/documentos/d1/propostas/p1': () =>
+          resp(
+            {
+              estado: 'erro',
+              codigo: 'dados_invalidos',
+              mensagem: 'Dados inválidos.',
+              campos: { data: 'A data não pode ser anterior a hoje.' },
+            },
+            400,
+          ),
+      }),
+    );
+    await abrir();
+    await userEvent.click(await screen.findByRole('button', { name: 'Editar Entregar o RCBE' }));
+    await userEvent.clear(screen.getByLabelText('Descrição'));
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('Indique a descrição do prazo.')).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText('Descrição'), 'Entregar o RCBE');
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar' }));
+    expect(await screen.findByText('A data não pode ser anterior a hoje.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Data')).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('Colaborador não vê botões de decisão', async () => {
+    simular(base(), 'colaborador');
+    await abrir();
+    await screen.findByText('Ata de outubro');
+    expect(screen.queryByRole('button', { name: /^(Confirmar|Editar|Rejeitar)/ })).not.toBeInTheDocument();
+  });
+
+  it('Mesa da AG não vê botões em documento de outra pessoa', async () => {
+    simular(base(), 'mesa_ag');
+    await abrir();
+    await screen.findByText('Entregar o RCBE');
+    expect(screen.queryByRole('button', { name: /^Confirmar/ })).not.toBeInTheDocument();
+  });
+
+  it('Mesa da AG vê botões no documento que carregou', async () => {
+    simular({ ...base(), 'GET /api/documentos': lista([{ ...LIDO, carregado_por: 'u1' }]) }, 'mesa_ag');
+    await abrir();
+    expect(await screen.findAllByRole('button', { name: /^Rejeitar/ })).toHaveLength(2);
+  });
+
+  it('409 mostra a mensagem e atualiza a lista', async () => {
+    let chamadas = 0;
+    simular(
+      base({
+        'GET /api/documentos/d1/propostas': () => {
+          chamadas += 1;
+          return resp({ propostas: chamadas > 1 ? [PROPOSTAS[1]] : PROPOSTAS });
+        },
+        'POST /api/documentos/d1/propostas/p1/confirmar': () =>
+          erro(409, 'proposta_ja_decidida', 'Esta proposta já foi decidida.'),
+      }),
+    );
+    await abrir();
+    await userEvent.click(await screen.findByRole('button', { name: 'Confirmar Entregar o RCBE' }));
+    expect(await screen.findByText('Esta proposta já foi decidida.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Confirmar Entregar o RCBE' })).not.toBeInTheDocument(),
+    );
+  });
+
+  it('403 mostra mensagem de sem permissão', async () => {
+    simular(
+      base({ 'POST /api/documentos/d1/propostas/p1/rejeitar': () => erro(403, 'sem_permissao', 'Sem permissão.') }),
+    );
+    await abrir();
+    await userEvent.click(await screen.findByRole('button', { name: 'Rejeitar Entregar o RCBE' }));
+    expect(await screen.findByText('Não tem permissão para decidir as propostas deste documento.')).toBeInTheDocument();
+  });
+
+  it('bloqueia duplo clique enquanto a decisão está a decorrer', async () => {
+    let concluir;
+    const mock = simular(
+      base({
+        'POST /api/documentos/d1/propostas/p1/rejeitar': () =>
+          new Promise((r) => {
+            concluir = () => r(resp({ proposta: {} }));
+          }),
+      }),
+    );
+    await abrir();
+    const botao = await screen.findByRole('button', { name: 'Rejeitar Entregar o RCBE' });
+    await userEvent.click(botao);
+    await userEvent.click(botao);
+    expect(botao).toBeDisabled();
+    expect(mock.mock.calls.filter(([, o]) => o?.method === 'POST')).toHaveLength(1);
+    concluir();
+    expect(await screen.findByText(/rejeitada/)).toBeInTheDocument();
   });
 });

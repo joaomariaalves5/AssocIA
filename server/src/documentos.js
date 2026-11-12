@@ -29,6 +29,7 @@ const FORMATOS = {
 };
 
 export const TITULO_MAXIMO = 150;
+export const DESCRICAO_MAXIMA = 300;
 
 const ROTULO_PERFIL = { direcao: 'Direção', mesa_ag: 'Mesa da AG' };
 
@@ -81,6 +82,13 @@ const MSG = {
   semPermissaoLer: 'Só pode ler os documentos que carregou.',
   jaLido: 'Este documento já foi lido.',
   falhaLeitura: 'Não foi possível ler o documento.',
+  semPermissaoDecidir: 'Só pode decidir as propostas dos documentos que carregou.',
+  propostaInexistente: 'Esta proposta não existe.',
+  propostaDecidida: 'Esta proposta já foi decidida.',
+  descricao: 'Indique a descrição do prazo.',
+  descricaoGrande: `A descrição deve ter no máximo ${DESCRICAO_MAXIMA} carateres.`,
+  data: 'Indique uma data válida (AAAA-MM-DD).',
+  semAlteracoes: 'Indique a descrição ou a data a alterar.',
 };
 
 const ESTADO_POR_CODIGO_LEITURA = {
@@ -160,6 +168,37 @@ function documentoPublico(d, nomes = new Map(), totais = new Map()) {
   };
 }
 
+const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+function dataValida(v) {
+  if (typeof v !== 'string') return false;
+  const m = ISO.exec(v);
+  if (!m) return false;
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return d.getUTCFullYear() === +m[1] && d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
+}
+
+/** Valida descrição e data opcionais. Devolve os valores válidos e as mensagens de erro por campo. */
+function validarEdicao(corpo) {
+  const c = corpo && typeof corpo === 'object' && !Array.isArray(corpo) ? corpo : {};
+  const valores = {};
+  const campos = {};
+  if (c.descricao !== undefined) {
+    const d = typeof c.descricao === 'string' ? c.descricao.trim() : '';
+    if (!d) campos.descricao = MSG.descricao;
+    else if (d.length > DESCRICAO_MAXIMA) campos.descricao = MSG.descricaoGrande;
+    else valores.descricao = d;
+  }
+  if (c.data !== undefined) {
+    if (dataValida(c.data)) valores.data = c.data;
+    else campos.data = MSG.data;
+  }
+  return { valores, campos };
+}
+
+const CAMPOS_PRAZO =
+  'id, documento_id, proposta_id, descricao, data, trecho_origem, confirmado_por, confirmado_perfil, confirmado_em';
+
 const CAMPOS_PROPOSTA = 'id, documento_id, descricao, data, trecho_origem, inferida, estado, criado_em';
 
 function propostaPublica(p) {
@@ -169,9 +208,26 @@ function propostaPublica(p) {
     descricao: p.descricao,
     data: p.data,
     trecho_origem: p.trecho_origem,
-    inferida: Boolean(p.inferida),
+    // Uma proposta confirmada foi verificada por uma pessoa: já não leva o aviso "verifique".
+    inferida: p.estado === 'confirmada' ? false : Boolean(p.inferida),
     estado: p.estado,
     criado_em: p.criado_em ?? null,
+  };
+}
+
+function prazoPublico(p, nomes = new Map()) {
+  return {
+    id: p.id,
+    documento_id: p.documento_id,
+    proposta_id: p.proposta_id,
+    descricao: p.descricao,
+    data: p.data,
+    trecho_origem: p.trecho_origem,
+    confirmado_por: p.confirmado_por,
+    confirmado_por_nome: nomes.get(p.confirmado_por) ?? null,
+    confirmado_perfil: p.confirmado_perfil,
+    confirmado_perfil_rotulo: ROTULO_PERFIL[p.confirmado_perfil] ?? null,
+    confirmado_em: p.confirmado_em,
   };
 }
 
@@ -196,7 +252,7 @@ export function criarRotasDocumentos(supabase, { lerDocumento, gemini, hoje = ()
   async function contarPropostas(ids) {
     const totais = new Map();
     if (ids.length === 0) return totais;
-    const { data, error } = await supabase.from('proposta_prazo').select('documento_id').in('documento_id', ids);
+    const { data, error } = await supabase.from('proposta_prazo').select('documento_id').eq('estado', 'pendente').in('documento_id', ids);
     if (error) throw error;
     for (const p of data ?? []) totais.set(p.documento_id, (totais.get(p.documento_id) ?? 0) + 1);
     return totais;
@@ -206,7 +262,7 @@ export function criarRotasDocumentos(supabase, { lerDocumento, gemini, hoje = ()
    * Carrega o documento da associação do utilizador e aplica a regra de acesso à leitura:
    * Direção qualquer um; Mesa da AG só os que carregou. Responde e devolve null se não houver acesso.
    */
-  async function documentoParaLeitura(req, res) {
+  async function documentoParaLeitura(req, res, mensagemSemPermissao = MSG.semPermissaoLer) {
     if (!UUID.test(req.params.id)) {
       erro(res, 404, MSG.inexistente, 'documento_nao_encontrado');
       return null;
@@ -224,7 +280,7 @@ export function criarRotasDocumentos(supabase, { lerDocumento, gemini, hoje = ()
     }
     const eDirecao = req.membro.perfis.includes('direcao');
     if (!eDirecao && doc.carregado_por !== req.utilizador.id) {
-      erro(res, 403, MSG.semPermissaoLer, 'sem_permissao');
+      erro(res, 403, mensagemSemPermissao, 'sem_permissao');
       return null;
     }
     return doc;
@@ -401,6 +457,7 @@ export function criarRotasDocumentos(supabase, { lerDocumento, gemini, hoje = ()
         .select(CAMPOS_PROPOSTA)
         .eq('documento_id', doc.id)
         .eq('associacao_id', req.membro.associacaoId)
+        .eq('estado', 'pendente')
         .order('data', { ascending: true });
       if (error) throw error;
       return res.json({
@@ -408,6 +465,137 @@ export function criarRotasDocumentos(supabase, { lerDocumento, gemini, hoje = ()
         estado_leitura: doc.estado_leitura,
         propostas: (data ?? []).map(propostaPublica),
       });
+    } catch (e) {
+      return next(e);
+    }
+  });
+
+  /** Documento e proposta pendente, com as regras de acesso. Responde e devolve null se não puder continuar. */
+  async function propostaParaDecidir(req, res) {
+    const doc = await documentoParaLeitura(req, res, MSG.semPermissaoDecidir);
+    if (!doc) return null;
+    if (!UUID.test(req.params.pid)) {
+      erro(res, 404, MSG.propostaInexistente, 'proposta_nao_encontrada');
+      return null;
+    }
+    const { data: prop, error } = await supabase
+      .from('proposta_prazo')
+      .select(CAMPOS_PROPOSTA)
+      .eq('id', req.params.pid.toLowerCase())
+      .eq('documento_id', doc.id)
+      .eq('associacao_id', req.membro.associacaoId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!prop) {
+      erro(res, 404, MSG.propostaInexistente, 'proposta_nao_encontrada');
+      return null;
+    }
+    if (prop.estado !== 'pendente') {
+      erro(res, 409, MSG.propostaDecidida, 'proposta_ja_decidida');
+      return null;
+    }
+    return { doc, prop };
+  }
+
+  const perfilDecisao = (req) => (req.membro.perfis.includes('direcao') ? 'direcao' : 'mesa_ag');
+
+  router.patch('/:id/propostas/:pid', membro, acesso, async (req, res, next) => {
+    try {
+      const alvo = await propostaParaDecidir(req, res);
+      if (!alvo) return undefined;
+      const { valores, campos } = validarEdicao(req.body);
+      if (Object.keys(campos).length > 0) {
+        return erro(res, 400, Object.values(campos)[0], 'dados_invalidos', { campos });
+      }
+      if (Object.keys(valores).length === 0) return erro(res, 400, MSG.semAlteracoes, 'dados_invalidos');
+      // Passou a ser verificada por uma pessoa: deixa de ser "inferida".
+      const { data, error } = await supabase
+        .from('proposta_prazo')
+        .update({ ...valores, inferida: false })
+        .eq('id', alvo.prop.id)
+        .eq('associacao_id', req.membro.associacaoId)
+        .eq('estado', 'pendente')
+        .select(CAMPOS_PROPOSTA)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return erro(res, 409, MSG.propostaDecidida, 'proposta_ja_decidida');
+      return res.json({ proposta: propostaPublica(data) });
+    } catch (e) {
+      return next(e);
+    }
+  });
+
+  router.post('/:id/propostas/:pid/confirmar', membro, acesso, async (req, res, next) => {
+    try {
+      const alvo = await propostaParaDecidir(req, res);
+      if (!alvo) return undefined;
+      const { valores, campos } = validarEdicao(req.body);
+      if (Object.keys(campos).length > 0) {
+        return erro(res, 400, Object.values(campos)[0], 'dados_invalidos', { campos });
+      }
+      const final = {
+        descricao: valores.descricao ?? alvo.prop.descricao,
+        data: valores.data ?? alvo.prop.data,
+      };
+      const { data: prazoId, error: eRpc } = await supabase.rpc('confirmar_proposta', {
+        p_proposta: alvo.prop.id,
+        p_utilizador: req.utilizador.id,
+        p_perfil: perfilDecisao(req),
+        p_descricao: final.descricao,
+        p_data: final.data,
+      });
+      if (eRpc) {
+        const porCodigo = {
+          AS015: [409, MSG.propostaDecidida, 'proposta_ja_decidida'],
+          P0002: [404, MSG.propostaInexistente, 'proposta_nao_encontrada'],
+          42501: [403, MSG.semPermissaoDecidir, 'sem_permissao'],
+          22023: [400, MSG.pedido, 'dados_invalidos'],
+        }[String(eRpc.code)];
+        if (porCodigo) return erro(res, ...porCodigo);
+        throw eRpc;
+      }
+      try {
+        await supabase.from('proposta_prazo').update({ inferida: false }).eq('id', alvo.prop.id);
+      } catch {
+        /* melhor esforço: a resposta já devolve inferida=false nas confirmadas */
+      }
+      const { data: prazo, error: ePrazo } = await supabase
+        .from('prazo_documento')
+        .select(CAMPOS_PRAZO)
+        .eq('id', prazoId)
+        .eq('associacao_id', req.membro.associacaoId)
+        .maybeSingle();
+      if (ePrazo || !prazo) throw ePrazo ?? new Error('prazo sem resultado');
+      const nomes = await lerNomes([prazo.confirmado_por]);
+      return res.status(201).json({
+        prazo: prazoPublico(prazo, nomes),
+        proposta: propostaPublica({ ...alvo.prop, ...final, estado: 'confirmada' }),
+      });
+    } catch (e) {
+      return next(e);
+    }
+  });
+
+  router.post('/:id/propostas/:pid/rejeitar', membro, acesso, async (req, res, next) => {
+    try {
+      const alvo = await propostaParaDecidir(req, res);
+      if (!alvo) return undefined;
+      const { data, error } = await supabase
+        .from('proposta_prazo')
+        .update({
+          estado: 'rejeitada',
+          decidido_por: req.utilizador.id,
+          decidido_perfil: perfilDecisao(req),
+          decidido_em: new Date().toISOString(),
+        })
+        .eq('id', alvo.prop.id)
+        .eq('associacao_id', req.membro.associacaoId)
+        .eq('estado', 'pendente')
+        .select(CAMPOS_PROPOSTA)
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) return erro(res, 409, MSG.propostaDecidida, 'proposta_ja_decidida');
+      return res.json({ proposta: propostaPublica(data) });
     } catch (e) {
       return next(e);
     }
