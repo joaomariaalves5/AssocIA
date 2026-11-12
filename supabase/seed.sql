@@ -95,3 +95,28 @@ values (
   '11111111-1111-4111-8111-111111111104', 'mesa_ag'
 )
 on conflict (id) do nothing;
+
+-- Sócios de exemplo (AS-18): 84 sócios fictícios da Estímulo, números 1 a 84, todos ativos.
+-- Os números 1 a 72 pagaram a quota de 10,00 € do mandato atual (início 15 mar 2025); 73 a 84 não.
+-- Nomes e emails fictícios (domínio example.org).
+insert into public.socio (id, associacao_id, numero, nome, email, telemovel, data_entrada, estado)
+select
+  ('99999999-9999-4999-8999-' || lpad((999999000000 + n)::text, 12, '0'))::uuid,
+  '22222222-2222-4222-8222-222222222201', n,
+  'Sócio Exemplo ' || lpad(n::text, 2, '0'),
+  'socio' || lpad(n::text, 2, '0') || '@example.org',
+  case when n % 3 = 0 then null else '9100000' || lpad(n::text, 2, '0') end,
+  date '2025-03-15' + (n * 3),
+  'ativo'
+from generate_series(1, 84) as n
+on conflict (id) do nothing;
+
+insert into public.pagamento_quota (id, associacao_id, socio_id, inicio_mandato, valor, data_pagamento, registado_por)
+select
+  ('aaaaaaaa-aaaa-4aaa-8aaa-' || lpad((999999000000 + n)::text, 12, '0'))::uuid,
+  '22222222-2222-4222-8222-222222222201',
+  ('99999999-9999-4999-8999-' || lpad((999999000000 + n)::text, 12, '0'))::uuid,
+  date '2025-03-15', 10.00, date '2025-04-01' + n,
+  '11111111-1111-4111-8111-111111111103'
+from generate_series(1, 72) as n
+on conflict (id) do nothing;
