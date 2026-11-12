@@ -10,6 +10,7 @@ import {
   RotaSemAssociacao,
 } from './auth/Rotas.jsx';
 import LayoutApp from './componentes/LayoutApp.jsx';
+import Calendario from './paginas/Calendario.jsx';
 import CriarConta from './paginas/CriarConta.jsx';
 import AceitarConvite from './paginas/AceitarConvite.jsx';
 import Documentos from './paginas/Documentos.jsx';
@@ -50,6 +51,7 @@ export default function App() {
                 <Route path="/eventos/novo" element={<EventoFormulario modo="novo" />} />
                 <Route path="/eventos/:id" element={<EventoChecklist />} />
                 <Route path="/eventos/:id/editar" element={<EventoFormulario modo="editar" />} />
+                <Route path="/calendario" element={<Calendario />} />
                 <Route path="/:chave" element={<PaginaItem />} />
               </Route>
             </Route>
