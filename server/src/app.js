@@ -1,6 +1,7 @@
 import express from 'express';
 import { exigirSessao } from './auth.js';
 import { criarRotasPainel } from './painel.js';
+import { criarRotasCalendario } from './calendario.js';
 import { criarRotasConvites, criarRotasConvitesPublicas } from './convites.js';
 import { criarRotasEventos } from './eventos.js';
 import { criarRotasDocumentos } from './documentos.js';
@@ -65,6 +66,7 @@ export function criarApp({
 
   app.use('/api', criarRotasAssociacoes(supabase));
   app.use('/api', criarRotasPainel(supabase, hoje ? { hoje } : undefined));
+  app.use('/api', criarRotasCalendario(supabase, hoje ? { hoje } : undefined));
   app.use('/api', criarRotasConvites(supabase, { enviarEmail, urlCliente }));
 
   app.use('/api/eventos', criarRotasEventos(supabase));

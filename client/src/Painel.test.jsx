@@ -256,8 +256,8 @@ describe('painel', () => {
 describe('páginas provisórias', () => {
   it('item com acesso mostra o título e o texto provisório', async () => {
     simular(painel(['direcao'], 'direcao', MENU_DIRECAO));
-    await abrir('/calendario');
-    expect(await screen.findByRole('heading', { name: 'Calendário' })).toBeInTheDocument();
+    await abrir('/socios');
+    expect(await screen.findByRole('heading', { name: 'Sócios e quotas' })).toBeInTheDocument();
     expect(screen.getByText('Este ecrã chega numa próxima história.')).toBeInTheDocument();
   });
 

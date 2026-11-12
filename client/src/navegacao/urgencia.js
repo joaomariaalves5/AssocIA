@@ -24,3 +24,14 @@ export function urgencia(tarefa, hoje = new Date()) {
   if (dias <= 30) return { nivel: 'proximo', dias, rotulo: 'Próximo' };
   return { nivel: 'distante', dias, rotulo: 'Distante' };
 }
+
+// Rótulo e cores por nível de urgência (partilhado por painel e calendário).
+// O nível vem sempre do servidor; aqui só se escolhe a apresentação.
+export const NIVEIS_URGENCIA = ['atrasado', 'urgente', 'proximo', 'distante'];
+
+export const APRESENTACAO_URGENCIA = {
+  atrasado: { rotulo: 'Atrasado', etiqueta: 'bg-perigo/10 text-perigo', ponto: 'bg-perigo', borda: 'border-perigo' },
+  urgente: { rotulo: 'Urgente', etiqueta: 'bg-perigo/10 text-perigo', ponto: 'bg-orange-500', borda: 'border-orange-500' },
+  proximo: { rotulo: 'Próximo', etiqueta: 'bg-black/5 text-texto', ponto: 'bg-amber-400', borda: 'border-amber-400' },
+  distante: { rotulo: 'Distante', etiqueta: 'bg-black/5 text-cinza', ponto: 'bg-verde', borda: 'border-verde' },
+};

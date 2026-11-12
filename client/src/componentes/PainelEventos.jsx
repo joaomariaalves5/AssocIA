@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiFetch, ErroApi, NaoAutorizado } from '../api.js';
 import { SERVICO_INDISPONIVEL } from '../auth/mensagens.js';
 import { textoProgresso } from '../navegacao/eventos.js';
+import { APRESENTACAO_URGENCIA } from '../navegacao/urgencia.js';
 import { formatarData } from '../registo/datas.js';
 
 const FOCO = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde';
@@ -16,17 +17,11 @@ export function etiquetaDias(dias) {
   return `${n} ${unidade}`;
 }
 
-const CLASSE_NIVEL = {
-  atrasado: 'bg-perigo/10 text-perigo',
-  urgente: 'bg-perigo/10 text-perigo',
-  proximo: 'bg-black/5 text-texto',
-};
-
 function Etiqueta({ item }) {
   return (
     <span
       className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
-        CLASSE_NIVEL[item.nivel] ?? 'bg-black/5 text-cinza'
+        APRESENTACAO_URGENCIA[item.nivel]?.etiqueta ?? 'bg-black/5 text-cinza'
       }`}
     >
       {etiquetaDias(item.dias)}
