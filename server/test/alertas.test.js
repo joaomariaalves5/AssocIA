@@ -39,6 +39,9 @@ function reiniciar() {
     utilizador: Object.values(U),
     tarefa_checklist: [],
     alerta_enviado: [],
+    prazo_documento: [],
+    documento: [],
+    alerta_prazo_documento_enviado: [],
   };
   enviados = [];
   falhaPara = null;
@@ -68,6 +71,7 @@ function tarefa(extra = {}) {
 
 const embutir = (tabela, l) => {
   if (tabela === 'tarefa_checklist') return { ...l, evento: tabelas.evento.find((e) => e.id === l.evento_id) };
+  if (tabela === 'prazo_documento') return { ...l, documento: tabelas.documento.find((d) => d.id === l.documento_id) };
   if (tabela === 'membro') return { ...l, utilizador: tabelas.utilizador.find((u) => u.id === l.utilizador_id) };
   return l;
 };
@@ -80,10 +84,11 @@ function simulado() {
       let novo;
       const executar = () => {
         if (modo === 'upsert') {
+          const item = tabela === 'alerta_enviado' ? 'tarefa_id' : 'prazo_documento_id';
           const igual = (x) =>
-            x.tarefa_id === novo.tarefa_id && x.utilizador_id === novo.utilizador_id && x.antecedencia_dias === novo.antecedencia_dias;
-          if (tabelas.alerta_enviado.some(igual)) return { data: [], error: null };
-          tabelas.alerta_enviado.push({ id: crypto.randomUUID(), ...novo });
+            x[item] === novo[item] && x.utilizador_id === novo.utilizador_id && x.antecedencia_dias === novo.antecedencia_dias;
+          if (tabelas[tabela].some(igual)) return { data: [], error: null };
+          tabelas[tabela].push({ id: crypto.randomUUID(), ...novo });
           return { data: [{ id: 'novo' }], error: null };
         }
         const linhas = tabelas[tabela].filter((l) => filtros.every((f) => f(l)));
@@ -107,6 +112,11 @@ function simulado() {
     },
   };
 }
+
+const reiniciarEnvios = () => {
+  enviados = [];
+  enviarEmail.mockClear();
+};
 
 const correr = (hoje = HOJE) =>
   correrAlertas({ supabase: simulado(), enviarEmail, urlCliente: 'https://app.exemplo.pt/', hoje });
@@ -153,7 +163,7 @@ describe('alertas por email', () => {
     expect(tabelas.alerta_enviado).toHaveLength(0);
   });
 
-  it('a Mesa da AG não recebe', async () => {
+  it('a Mesa da AG não recebe os prazos da checklist (só Direção e Colaborador)', async () => {
     tarefa();
     await correr();
     expect(enviados.some((e) => e.para === U.mesa.email)).toBe(false);
@@ -223,5 +233,131 @@ describe('alertas por email', () => {
     expect(log).toHaveBeenCalledTimes(1);
     expect(log.mock.calls[0][0]).not.toContain('@');
     log.mockRestore();
+  });
+});
+
+describe('alertas dos prazos de documentos e da AG', () => {
+  const DOC_A = '99999999-9999-4999-8999-999999999901';
+  const DOC_B = '99999999-9999-4999-8999-999999999902';
+  const DOC_P = '99999999-9999-4999-8999-999999999903';
+  let sd = 0;
+  function prazoDoc(extra = {}) {
+    const p = {
+      id: `aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaa${String(++sd).padStart(2, '0')}`,
+      associacao_id: A,
+      documento_id: DOC_A,
+      descricao: 'Convocar a assembleia geral',
+      data: somar(HOJE, 15),
+      ...extra,
+    };
+    tabelas.prazo_documento.push(p);
+    return p;
+  }
+  beforeEach(() => {
+    sd = 0;
+    tabelas.documento.push(
+      { id: DOC_A, associacao_id: A, tipo: 'ata_ag', titulo: 'Ata da AG de 2026' },
+      { id: DOC_B, associacao_id: B, tipo: 'ata_ag', titulo: 'Ata da B' },
+      { id: DOC_P, associacao_id: A, tipo: 'plano_atividades', titulo: 'Plano 2027' },
+    );
+  });
+
+  it.each([30, 15, 7])('envia a %i dias só à Mesa da AG', async (n) => {
+    prazoDoc({ data: somar(HOJE, n) });
+    const r = await correr();
+    expect(r).toEqual({ enviados: 1, ignorados: 0, falhas: 0, reservasPorLimpar: 0 });
+    expect(enviados.map((e) => e.para)).toEqual([U.mesa.email]);
+    expect(tabelas.alerta_prazo_documento_enviado.every((a) => a.antecedencia_dias === n)).toBe(true);
+    expect(tabelas.alerta_enviado).toHaveLength(0);
+  });
+
+  it.each([29, 14, 8, 0, 31])('não envia a %i dias do prazo', async (n) => {
+    prazoDoc({ data: somar(HOJE, n) });
+    expect(await correr()).toEqual({ enviados: 0, ignorados: 0, falhas: 0, reservasPorLimpar: 0 });
+    expect(enviarEmail).not.toHaveBeenCalled();
+  });
+
+  it('a Direção e o Colaborador não recebem prazos de documentos', async () => {
+    prazoDoc();
+    prazoDoc({ documento_id: DOC_P });
+    await correr();
+    expect(enviados.some((e) => [U.ines.email, U.marta.email, U.carla.email].includes(e.para))).toBe(false);
+  });
+
+  it('correr duas vezes no mesmo dia não repete emails', async () => {
+    prazoDoc();
+    await correr();
+    const r = await correr();
+    expect(r).toEqual({ enviados: 0, ignorados: 1, falhas: 0, reservasPorLimpar: 0 });
+    expect(enviarEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it('com data simulada seguinte, o alerta seguinte é enviado uma só vez', async () => {
+    prazoDoc({ data: somar(HOJE, 15) });
+    await correr(HOJE);
+    await correr(somar(HOJE, 8)); // faltam 7
+    await correr(somar(HOJE, 8));
+    expect(enviarEmail).toHaveBeenCalledTimes(2);
+  });
+
+  it('envio falhado apaga a reserva e a repetição envia', async () => {
+    prazoDoc();
+    falhaPara = U.mesa.email;
+    expect(await correr()).toEqual({ enviados: 0, ignorados: 0, falhas: 1, reservasPorLimpar: 0 });
+    expect(tabelas.alerta_prazo_documento_enviado).toHaveLength(0);
+    falhaPara = null;
+    expect(await correr()).toEqual({ enviados: 1, ignorados: 0, falhas: 0, reservasPorLimpar: 0 });
+  });
+
+  it('se apagar a reserva falhar, conta como por limpar', async () => {
+    prazoDoc();
+    falhaPara = U.mesa.email;
+    falhaDelete = true;
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await correr()).toEqual({ enviados: 0, ignorados: 0, falhas: 1, reservasPorLimpar: 1 });
+    expect(log.mock.calls[0][0]).not.toContain('@');
+    log.mockRestore();
+  });
+
+  it('isola por associação', async () => {
+    tabelas.membro.push({ utilizador_id: U.carla.id, associacao_id: B, perfis: ['direcao', 'mesa_ag'] });
+    tabelas.membro = tabelas.membro.filter((m) => !(m.utilizador_id === U.carla.id && m.perfis.length === 1));
+    prazoDoc({ associacao_id: A, documento_id: DOC_A });
+    await correr();
+    expect(enviados.map((e) => e.para)).toEqual([U.mesa.email]);
+    reiniciarEnvios();
+    prazoDoc({ associacao_id: B, documento_id: DOC_B, data: somar(HOJE, 30) });
+    await correr();
+    expect(enviados.map((e) => e.para)).toEqual([U.carla.email]);
+  });
+
+  it('o email do prazo da AG tem descrição, data, dias, documento e ligação ao calendário', async () => {
+    prazoDoc();
+    await correr();
+    const e = enviados[0];
+    expect(e.assunto).toBe('Faltam 15 dias: Convocar a assembleia geral');
+    for (const c of [e.texto, e.html]) {
+      expect(c).toContain('Convocar a assembleia geral');
+      expect(c).toContain('25 nov 2026');
+      expect(c).toContain('Ata da AG · Ata da AG de 2026');
+      expect(c).toContain('https://app.exemplo.pt/calendario');
+      expect(c).toContain('Mesa da AG');
+    }
+    expect(e.texto).toContain('Olá Rui,');
+    expect(e.texto).toContain('Prazo da AG:');
+    expect(e.html).toContain('href="https://app.exemplo.pt/calendario"');
+  });
+
+  it('os outros tipos são "prazo de documento"', async () => {
+    prazoDoc({ documento_id: DOC_P });
+    await correr();
+    expect(enviados[0].texto).toContain('Prazo de documento:');
+    expect(enviados[0].texto).toContain('Plano de atividades · Plano 2027');
+  });
+
+  it('prazos de checklist e de documentos somam no mesmo resumo', async () => {
+    tarefa();
+    prazoDoc();
+    expect(await correr()).toEqual({ enviados: 3, ignorados: 0, falhas: 0, reservasPorLimpar: 0 });
   });
 });
