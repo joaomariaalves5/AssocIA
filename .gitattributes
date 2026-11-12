@@ -1,0 +1,2 @@
+# Fixtures de texto sempre com LF, para os testes darem o mesmo resultado em Windows e Linux.
+tests/fixtures/** text eol=lf

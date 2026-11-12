@@ -104,6 +104,7 @@ describe('B4 Calendário', () => {
     expect(screen.getByText('Distante · em 18 dias')).toBeInTheDocument();
     const url = mock.mock.calls.map((c) => c[0]).find((u) => u.startsWith('/api/calendario'));
     expect(url).toBe('/api/calendario?de=2026-10-26&ate=2026-12-06');
+    expect(screen.getByRole('heading', { level: 2, name: 'Novembro de 2026' })).toBeInTheDocument();
   });
 
   it('abre o evento ao clicar num prazo de evento', async () => {

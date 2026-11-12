@@ -272,9 +272,9 @@ describe('PUT /api/quotas/mandato', () => {
   });
 
   it('define o mandato de uma associação que ainda não o tinha', async () => {
-    const res = await mandato('rui', { inicio_mandato: '2026-05-01', fim_mandato: '2028-05-01', valor_quota: 0 });
+    const res = await mandato('rui', { inicio_mandato: '2026-05-01', fim_mandato: '2028-05-01', valor_quota: 12.5 });
     expect(res.status).toBe(200);
-    expect(tabelas.associacao.find((a) => a.id === C)).toMatchObject({ inicio_mandato: '2026-05-01', valor_quota: 0 });
+    expect(tabelas.associacao.find((a) => a.id === C)).toMatchObject({ inicio_mandato: '2026-05-01', valor_quota: 12.5 });
   });
 
   it('valida datas e valor', async () => {
@@ -283,6 +283,7 @@ describe('PUT /api/quotas/mandato', () => {
       { ...MANDATO, fim_mandato: '2025-01-01' },
       { ...MANDATO, inicio_mandato: 'ontem' },
       { ...MANDATO, valor_quota: -1 },
+      { ...MANDATO, valor_quota: 0 },
       { ...MANDATO, valor_quota: '10' },
       { ...MANDATO, valor_quota: 10.123 },
       { ...MANDATO, valor_quota: undefined },

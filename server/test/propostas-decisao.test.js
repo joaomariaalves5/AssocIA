@@ -303,6 +303,7 @@ describe('rejeitar proposta', () => {
     const res = await rejeitar('ines', DOC_DIRECAO, P_DIRECAO);
     expect(res.status).toBe(200);
     expect(res.body.proposta.estado).toBe('rejeitada');
+    expect(res.body.proposta).toMatchObject({ decidido_por_nome: 'Inês', decidido_perfil_rotulo: expect.any(String) });
     expect(prop(P_DIRECAO)).toMatchObject({ estado: 'rejeitada', decidido_por: U.ines.id, decidido_perfil: 'direcao' });
     expect(prop(P_DIRECAO).decidido_em).toBeTruthy();
     expect(tabelas.prazo_documento).toHaveLength(0);

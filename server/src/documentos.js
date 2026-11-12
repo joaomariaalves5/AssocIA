@@ -591,11 +591,18 @@ export function criarRotasDocumentos(supabase, { lerDocumento, gemini, hoje = ()
         .eq('id', alvo.prop.id)
         .eq('associacao_id', req.membro.associacaoId)
         .eq('estado', 'pendente')
-        .select(CAMPOS_PROPOSTA)
+        .select(`${CAMPOS_PROPOSTA}, decidido_por, decidido_perfil`)
         .maybeSingle();
       if (error) throw error;
       if (!data) return erro(res, 409, MSG.propostaDecidida, 'proposta_ja_decidida');
-      return res.json({ proposta: propostaPublica(data) });
+      const nomes = await lerNomes([data.decidido_por]);
+      return res.json({
+        proposta: {
+          ...propostaPublica(data),
+          decidido_por_nome: nomes.get(data.decidido_por) ?? null,
+          decidido_perfil_rotulo: ROTULO_PERFIL[data.decidido_perfil] ?? null,
+        },
+      });
     } catch (e) {
       return next(e);
     }
