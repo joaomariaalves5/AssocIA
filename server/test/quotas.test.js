@@ -66,6 +66,7 @@ function reiniciar() {
     pagamento_quota: [
       { associacao_id: A, socio_id: ANA, inicio_mandato: INICIO, valor: 10, data_pagamento: '2026-02-10' },
     ],
+    lembrete_quota: [],
   };
 }
 
@@ -174,7 +175,9 @@ describe('GET /api/quotas', () => {
       pode_editar: true,
       total_em_atraso: 1,
     });
-    expect(res.body.socios_em_atraso).toEqual([{ id: BRUNO, numero: 2, nome: 'Bruno Alves' }]);
+    expect(res.body.socios_em_atraso).toEqual([
+      { id: BRUNO, numero: 2, nome: 'Bruno Alves', ultimo_lembrete: null, tem_email: false },
+    ]);
   });
 
   it('sem datas de mandato: mandato_definido falso e lista vazia', async () => {

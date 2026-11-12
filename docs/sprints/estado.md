@@ -5,7 +5,7 @@ Atualizado: 2026-11-12
 ## Sprint atual
 Sprint 3 (12 a 25 nov 2026): documentos com IA, calendário, sócios e quotas. Detalhe em `docs/sprints/sprint-3.md`.
 Sprints 1 (base da plataforma, `docs/sprints/sprint-1.md`) e 2 (eventos, checklist e alertas, `docs/sprints/sprint-2.md`) concluídos.
-Próximo passo: AS-20 (opcional) ou reserva para acabamentos e ensaio da demonstração.
+Próximo passo: reserva de 26 nov a 11 dez para acabamentos e ensaio da demonstração. Reativar o Supabase antes do dia.
 
 Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcionalidades principais e os alertas. Stripe, convocatórias, burocracias, câmara, administração e telemóvel ficam para fev–mai 2027. De 26 nov a 11 dez fica uma reserva para acabamentos e para ensaiar a demonstração. A quota cobra-se por mandato (ver `sprint-3.md`).
 
@@ -31,7 +31,7 @@ Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcional
 | AS-17 | Alertas dos prazos confirmados | 3 | Feito |
 | AS-18 | Sócios: lista e ficha (B9, B10) | 3 | Feito |
 | AS-19 | Registar quotas por mandato (B11) | 3 | Feito |
-| AS-20 | Lembrete de quota em atraso (opcional) | 3 | Por fazer |
+| AS-20 | Lembrete de quota em atraso (opcional) | 3 | Feito (2026-11-12) |
 
 AS-13: critério "PDF com texto" parcial; a recusa de PDF digitalizado ficou resolvida na AS-14 (ver abaixo).
 
@@ -46,5 +46,7 @@ AS-17: alertas por email 30, 15 e 7 dias antes dos prazos confirmados dos docume
 AS-18: sócios com lista (B9, pesquisa e filtro "com direito a voto") e ficha (B10, estado da quota do mandato atual). Direção cria e edita; Mesa da AG e Colaborador só leem (403 testado). Tabela mínima `pagamento_quota` criada na AS-18; o registo de pagamentos é da AS-19, que terá de validar `acesso_financas` na API. `data_entrada` é obrigatória; sócio nunca se apaga, só fica inativo. Colaborador lê sempre; a opção "Colaboradores podem ver os sócios" fica para depois. Testes: client 183/183; server 528/529, com a falha anterior em `server/test/ia-leitura.test.js` (já existe em master, anterior à AS-18). Ecrãs não verificados no browser. Não bloqueantes da revisão: pesquisa sem espera entre teclas; `formatarMoeda` a mover para módulo partilhado na AS-19; pesquisa por número só exata.
 
 AS-19: registo de quotas por mandato (B11) e pagamentos. Decisões: valor da quota em `associacao.valor_quota` (migration `20261116100000`, 10,00 € na seed); o valor do pagamento vem sempre do servidor. Com pagamentos no mandato atual, o início do mandato só muda para data >= fim atual (abre novo mandato). Mesa da AG e Colaborador recebem 403 em B11 mas veem a quota em B9/B10. A migration ainda não foi aplicada ao Supabase remoto (por aplicar). Falha preexistente e sem relação em `server/test/ia-leitura.test.js:288`. Testes: client 195 ok; servidor 562 ok, com a falha acima. Melhorias anotadas da revisão, não bloqueantes: (a) quota de 0,00 € aceite no PUT mas recusada no pagamento; (b) data de "hoje" calculada no browser vs servidor; (c) teste com a resposta real de "mandato com pagamentos"; (d) grant na migration talvez desnecessário.
+
+AS-20: lembrete de quota em atraso (B11), opcional. Só por clique de quem tem acesso a finanças, um sócio de cada vez; sem envio automático nem em massa (o botão "enviar a todos" do mockup p_b2 ficou de fora). Tabela `lembrete_quota` (migration `20261117100000`) com quem enviou e quando. B11 mostra o último lembrete do mandato atual. Reenvio permitido (o ecrã avisa). Guarda sempre ligado contra domínios reservados (example.org/.com/.net, exemplo.pt, .test, .invalid, .localhost) em vez de depender de `NODE_ENV`. Por aplicar ao Supabase remoto: migrations `20261116100000` (AS-19) e `20261117100000` (AS-20). Falha preexistente e sem relação em `server/test/ia-leitura.test.js:288`. Timeouts intermitentes nos testes do client na 1.ª execução em paralelo (passam na 2.ª). Testes: servidor 601 ok (com a falha acima); client 202 ok. Melhorias anotadas da revisão, não bloqueantes: (a) a mensagem de erro perde-se quando o sócio passa a "em dia" (`quota_em_dia`) em B11; (b) se o email sai mas a gravação falha, um novo clique duplica o email (fica registo no log); (c) `lembrete_quota` é legível pelo Colaborador, como `pagamento_quota`, sem respeitar a opção ³ de `perfis-permissoes.md`.
 
 Atualizado pelo `escriba` em cada `/concluir`.

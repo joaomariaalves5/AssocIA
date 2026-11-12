@@ -73,7 +73,7 @@ export function criarApp({
 
   app.use('/api/eventos', criarRotasEventos(supabase));
   app.use('/api/socios', criarRotasSocios(supabase));
-  app.use('/api/quotas', criarRotasQuotas(supabase, hoje ? { hoje } : undefined));
+  app.use('/api/quotas', criarRotasQuotas(supabase, { enviarEmail, ...(hoje ? { hoje } : {}) }));
   app.use('/api/documentos', criarRotasDocumentos(supabase, { lerDocumento, gemini, ...(hoje ? { hoje } : {}) }));
 
   app.use((_req, res) => {
