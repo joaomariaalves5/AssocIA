@@ -93,6 +93,46 @@ export function montarEmailAlerta({ nome, associacao, tarefa, entidade, evento, 
   return { assunto, texto, html };
 }
 
+const ROTULO_TIPO_DOCUMENTO = {
+  ata_ag: 'Ata da AG',
+  ata_direcao: 'Ata da Direção',
+  plano_atividades: 'Plano de atividades',
+  relatorio_contas: 'Relatório de contas',
+};
+
+/** Assunto e corpo (texto e HTML) do alerta de prazo de documento ou da AG (B19), ligado ao calendário (B4). */
+export function montarEmailAlertaDocumento({ nome, associacao, descricao, data, dias, tipoDocumento, tituloDocumento, link }) {
+  const quando = dias === 1 ? 'Falta 1 dia' : `Faltam ${dias} dias`;
+  const dataPrazo = formatarData(data);
+  const rotuloPrazo = tipoDocumento === 'ata_ag' ? 'Prazo da AG' : 'Prazo de documento';
+  const documento = [ROTULO_TIPO_DOCUMENTO[tipoDocumento], tituloDocumento].filter(Boolean).join(' · ');
+  const assunto = `${quando}: ${descricao}`;
+  const saudacao = nome ? `Olá ${String(nome).split(' ')[0]},` : 'Olá,';
+  const frase = `${rotuloPrazo}: "${descricao}" tem prazo a ${dataPrazo} (${quando.toLowerCase()}).`;
+  const texto = [
+    saudacao,
+    '',
+    frase,
+    '',
+    `O quê: ${descricao}`,
+    `Prazo: ${dataPrazo}`,
+    ...(documento ? [`Documento: ${documento}`] : []),
+    '',
+    `Abrir o calendário: ${link}`,
+    '',
+    `Recebe este email porque tem o perfil Mesa da AG na associação ${associacao}.`,
+  ].join('\n');
+  const html =
+    `<p>${escapar(saudacao)}</p>` +
+    `<p>${escapar(frase)}</p>` +
+    `<ul><li><strong>O quê:</strong> ${escapar(descricao)}</li>` +
+    `<li><strong>Prazo:</strong> ${escapar(dataPrazo)}</li>` +
+    (documento ? `<li><strong>Documento:</strong> ${escapar(documento)}</li>` : '') +
+    `</ul><p><a href="${escapar(link)}">Abrir calendário</a></p>` +
+    `<p>Recebe este email porque tem o perfil Mesa da AG na associação ${escapar(associacao)}.</p>`;
+  return { assunto, texto, html };
+}
+
 /**
  * Enviador de emails via API REST do Resend (sem dependências).
  * Lê RESEND_API_KEY e EMAIL_REMETENTE de process.env no momento do envio.

@@ -1,7 +1,8 @@
-import { montarEmailAlerta } from './email.js';
+import { montarEmailAlerta, montarEmailAlertaDocumento } from './email.js';
 
 export const ANTECEDENCIAS = [30, 15, 7];
 const PERFIS_DESTINO = ['direcao', 'colaborador'];
+const PERFIS_DESTINO_DOCUMENTO = ['mesa_ag'];
 const DIA_MS = 86400000;
 
 const paraUtc = (iso) => {
@@ -16,25 +17,68 @@ export function hojeLisboa() {
 }
 
 /**
- * Envia os alertas de 30, 15 e 7 dias para a Direção e os Colaboradores de cada associação.
- * Idempotência: antes de enviar, reserva o alerta em alerta_enviado (insert ... on conflict do nothing).
+ * Reserva e envia o alerta de um item a cada destinatário (lógica comum às duas passagens).
+ * Idempotência: antes de enviar, reserva o alerta na tabela de registo (insert ... on conflict do nothing).
  * Quem não consegue reservar já foi alertado (ou está a ser noutra corrida) e é ignorado.
  * Se o envio falhar, a reserva é apagada para o alerta poder ser repetido na corrida seguinte.
+ */
+async function enviarReservando({ supabase, enviarEmail, resumo, tabela, colunaItem, itemId, associacaoId, antecedencia, destinos, montar }) {
+  for (const m of destinos) {
+    const chave = { [colunaItem]: itemId, utilizador_id: m.utilizador_id, antecedencia_dias: antecedencia };
+    const reserva = await supabase
+      .from(tabela)
+      .upsert({ associacao_id: associacaoId, ...chave }, { onConflict: `${colunaItem},utilizador_id,antecedencia_dias`, ignoreDuplicates: true })
+      .select('id');
+    if (reserva.error) {
+      resumo.falhas++;
+      continue;
+    }
+    if (!reserva.data?.length) {
+      resumo.ignorados++;
+      continue;
+    }
+    try {
+      await enviarEmail({ para: m.utilizador.email, ...montar(m) });
+      resumo.enviados++;
+    } catch {
+      resumo.falhas++;
+      const { error: erroLimpeza } = await supabase.from(tabela).delete().match(chave);
+      if (erroLimpeza) {
+        // A reserva ficou gravada sem email enviado: precisa de limpeza manual para o alerta poder repetir.
+        resumo.reservasPorLimpar++;
+        console.error(`Reserva por limpar: ${tabela} ${itemId}, antecedência ${antecedencia} dias.`);
+      }
+    }
+  }
+}
+
+const destinatarios = (membros, associacaoId, perfis) =>
+  membros.filter((m) => m.associacao_id === associacaoId && m.utilizador?.email && m.perfis?.some((p) => perfis.includes(p)));
+
+/**
+ * Envia os alertas de 30, 15 e 7 dias:
+ * - prazos da checklist de eventos (tarefa_checklist) para a Direção e os Colaboradores;
+ * - prazos confirmados dos documentos (prazo_documento, incluindo os da AG) para a Mesa da AG.
+ * Cada associação só alerta os seus membros. O resumo soma os dois tipos.
  */
 export async function correrAlertas({ supabase, enviarEmail, urlCliente, hoje = hojeLisboa() }) {
   const resumo = { enviados: 0, ignorados: 0, falhas: 0, reservasPorLimpar: 0 };
   const base = String(urlCliente ?? '').replace(/\/+$/, '');
   const alvo = new Map(ANTECEDENCIAS.map((n) => [paraIso(paraUtc(hoje) + n * DIA_MS), n]));
+  const datas = [...alvo.keys()];
 
-  const { data: tarefas, error } = await supabase
-    .from('tarefa_checklist')
-    .select('id, associacao_id, evento_id, entidade, tarefa, prazo, fonte, data_verificacao, a_verificar, estado_enquadramento, quem_perguntar, evento(nome, inicio)')
-    .eq('tratada', false)
-    .in('prazo', [...alvo.keys()]);
-  if (error) throw new Error('alertas_leitura_falhou');
-  if (!tarefas?.length) return resumo;
+  const [tarefas, prazosDoc] = await Promise.all([
+    supabase
+      .from('tarefa_checklist')
+      .select('id, associacao_id, evento_id, entidade, tarefa, prazo, fonte, data_verificacao, a_verificar, estado_enquadramento, quem_perguntar, evento(nome, inicio)')
+      .eq('tratada', false)
+      .in('prazo', datas),
+    supabase.from('prazo_documento').select('id, associacao_id, descricao, data, documento(tipo, titulo)').in('data', datas),
+  ]);
+  if (tarefas.error || prazosDoc.error) throw new Error('alertas_leitura_falhou');
+  if (!tarefas.data?.length && !prazosDoc.data?.length) return resumo;
 
-  const ids = [...new Set(tarefas.map((t) => t.associacao_id))];
+  const ids = [...new Set([...tarefas.data, ...prazosDoc.data].map((t) => t.associacao_id))];
   const [membros, associacoes] = await Promise.all([
     supabase.from('membro').select('associacao_id, utilizador_id, perfis, utilizador(nome, email)').in('associacao_id', ids),
     supabase.from('associacao').select('id, nome').in('id', ids),
@@ -42,30 +86,20 @@ export async function correrAlertas({ supabase, enviarEmail, urlCliente, hoje = 
   if (membros.error || associacoes.error) throw new Error('alertas_leitura_falhou');
   const nomes = new Map(associacoes.data.map((a) => [a.id, a.nome]));
 
-  for (const t of tarefas) {
+  for (const t of tarefas.data) {
     const antecedencia = alvo.get(t.prazo);
-    const destinos = membros.data.filter(
-      (m) =>
-        m.associacao_id === t.associacao_id &&
-        m.utilizador?.email &&
-        m.perfis?.some((p) => PERFIS_DESTINO.includes(p)),
-    );
-    for (const m of destinos) {
-      const chave = { tarefa_id: t.id, utilizador_id: m.utilizador_id, antecedencia_dias: antecedencia };
-      const reserva = await supabase
-        .from('alerta_enviado')
-        .upsert({ associacao_id: t.associacao_id, ...chave }, { onConflict: 'tarefa_id,utilizador_id,antecedencia_dias', ignoreDuplicates: true })
-        .select('id');
-      if (reserva.error) {
-        resumo.falhas++;
-        continue;
-      }
-      if (!reserva.data?.length) {
-        resumo.ignorados++;
-        continue;
-      }
-      try {
-        const msg = montarEmailAlerta({
+    await enviarReservando({
+      supabase,
+      enviarEmail,
+      resumo,
+      tabela: 'alerta_enviado',
+      colunaItem: 'tarefa_id',
+      itemId: t.id,
+      associacaoId: t.associacao_id,
+      antecedencia,
+      destinos: destinatarios(membros.data, t.associacao_id, PERFIS_DESTINO),
+      montar: (m) =>
+        montarEmailAlerta({
           nome: m.utilizador.nome,
           associacao: nomes.get(t.associacao_id) ?? '',
           tarefa: t.tarefa,
@@ -80,19 +114,34 @@ export async function correrAlertas({ supabase, enviarEmail, urlCliente, hoje = 
           aVerificar: t.a_verificar,
           enquadramentoAConfirmar: t.estado_enquadramento === 'a_confirmar',
           quemPerguntar: t.quem_perguntar,
-        });
-        await enviarEmail({ para: m.utilizador.email, ...msg });
-        resumo.enviados++;
-      } catch {
-        resumo.falhas++;
-        const { error: erroLimpeza } = await supabase.from('alerta_enviado').delete().match(chave);
-        if (erroLimpeza) {
-          // A reserva ficou gravada sem email enviado: precisa de limpeza manual para o alerta poder repetir.
-          resumo.reservasPorLimpar++;
-          console.error(`Reserva por limpar: tarefa ${t.id}, antecedência ${antecedencia} dias.`);
-        }
-      }
-    }
+        }),
+    });
+  }
+
+  for (const p of prazosDoc.data) {
+    const antecedencia = alvo.get(p.data);
+    await enviarReservando({
+      supabase,
+      enviarEmail,
+      resumo,
+      tabela: 'alerta_prazo_documento_enviado',
+      colunaItem: 'prazo_documento_id',
+      itemId: p.id,
+      associacaoId: p.associacao_id,
+      antecedencia,
+      destinos: destinatarios(membros.data, p.associacao_id, PERFIS_DESTINO_DOCUMENTO),
+      montar: (m) =>
+        montarEmailAlertaDocumento({
+          nome: m.utilizador.nome,
+          associacao: nomes.get(p.associacao_id) ?? '',
+          descricao: p.descricao,
+          data: p.data,
+          dias: antecedencia,
+          tipoDocumento: p.documento?.tipo,
+          tituloDocumento: p.documento?.titulo,
+          link: `${base}/calendario`,
+        }),
+    });
   }
   return resumo;
 }
