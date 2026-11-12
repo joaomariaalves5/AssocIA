@@ -12,6 +12,7 @@ import {
 import LayoutApp from './componentes/LayoutApp.jsx';
 import CriarConta from './paginas/CriarConta.jsx';
 import AceitarConvite from './paginas/AceitarConvite.jsx';
+import Documentos from './paginas/Documentos.jsx';
 import EventoChecklist from './paginas/EventoChecklist.jsx';
 import EventoFormulario from './paginas/EventoFormulario.jsx';
 import Eventos from './paginas/Eventos.jsx';
@@ -44,6 +45,7 @@ export default function App() {
               <Route element={<LayoutApp />}>
                 <Route path="/" element={<Inicio />} />
                 <Route path="/utilizadores" element={<Utilizadores />} />
+                <Route path="/documentos" element={<Documentos />} />
                 <Route path="/eventos" element={<Eventos />} />
                 <Route path="/eventos/novo" element={<EventoFormulario modo="novo" />} />
                 <Route path="/eventos/:id" element={<EventoChecklist />} />

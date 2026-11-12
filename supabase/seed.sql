@@ -84,3 +84,14 @@ select '77777777-7777-4777-8777-777777777701', '22222222-2222-4222-8222-22222222
 from public.concelho c
 where c.nome = 'Sardoal' and c.distrito = 'Santarém'
 on conflict (id) do nothing;
+
+-- Documento de exemplo (AS-13): ata fictícia da AG, carregada por Rui Fernandes (Mesa da AG).
+-- O ficheiro está em supabase/seed-ficheiros/ e carrega-se à mão para o bucket `documentos` (ver README).
+insert into public.documento (id, associacao_id, tipo, titulo, nome_ficheiro, caminho, formato, tamanho_bytes, carregado_por, carregado_perfil)
+values (
+  '88888888-8888-4888-8888-888888888801', '22222222-2222-4222-8222-222222222201',
+  'ata_ag', 'Ata da AG (fictícia)', 'ata-ag-ficticia.pdf',
+  '22222222-2222-4222-8222-222222222201/ata-ag-ficticia.pdf', 'pdf', 900,
+  '11111111-1111-4111-8111-111111111104', 'mesa_ag'
+)
+on conflict (id) do nothing;
