@@ -261,6 +261,30 @@ describe('lerDocumento', () => {
     expect(e.message).toBe('Não foi possível ler o documento. Tente novamente mais tarde.');
   });
 
+  const falha = (status) => Object.assign(new Error(`erro ${status}`), { status });
+  const clienteCom = (generateContent) => criarClienteGemini({ sdk: { models: { generateContent } }, esperasMs: [1, 1] });
+
+  it('repete o pedido quando a Gemini responde 503 e aceita a resposta seguinte', async () => {
+    const generateContent = vi
+      .fn()
+      .mockRejectedValueOnce(falha(503))
+      .mockResolvedValue({ text: '{"propostas":[]}' });
+    expect(await ler(clienteCom(generateContent))).toEqual([]);
+    expect(generateContent).toHaveBeenCalledTimes(2);
+  });
+
+  it('desiste depois de três respostas 503', async () => {
+    const generateContent = vi.fn().mockRejectedValue(falha(503));
+    await expect(ler(clienteCom(generateContent))).rejects.toMatchObject({ codigo: 'gemini_falhou' });
+    expect(generateContent).toHaveBeenCalledTimes(3);
+  });
+
+  it('não repete outros erros da Gemini', async () => {
+    const generateContent = vi.fn().mockRejectedValue(falha(429));
+    await expect(ler(clienteCom(generateContent))).rejects.toMatchObject({ codigo: 'gemini_falhou' });
+    expect(generateContent).toHaveBeenCalledTimes(1);
+  });
+
   it("resposta sem lista dá 'resposta_invalida'", async () => {
     for (const resposta of [null, 'texto', [], {}, { propostas: 'x' }, { propostas: [1, null, 'a'] }]) {
       await expect(ler(geminiSimulado(resposta))).rejects.toMatchObject({ codigo: 'resposta_invalida' });

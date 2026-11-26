@@ -54,10 +54,12 @@ const docx = () => zip(['[Content_Types].xml', 'word/document.xml']);
 let tabelas;
 let objetos;
 let falharInsercao;
+let falharRemocao;
 let urls;
 
 function reiniciar() {
   falharInsercao = false;
+  falharRemocao = false;
   objetos = new Map();
   urls = [];
   tabelas = {
@@ -80,6 +82,7 @@ function reiniciar() {
     ],
     documento: [],
     proposta_prazo: [],
+    prazo_documento: [],
   };
 }
 
@@ -99,6 +102,7 @@ function simulado() {
           return { data: { path: caminho }, error: null };
         },
         remove: async (caminhos) => {
+          if (falharRemocao) return { data: null, error: { message: 'falha simulada' } };
           caminhos.forEach((c) => objetos.delete(c));
           return { data: [], error: null };
         },
@@ -112,7 +116,12 @@ function simulado() {
       const filtros = [];
       let ordem;
       let insercao = null;
+      let apagar = false;
       const executar = () => {
+        if (apagar) {
+          tabelas[tabela] = tabelas[tabela].filter((l) => !filtros.every((f) => f(l)));
+          return { data: null, error: null };
+        }
         if (insercao) {
           if (falharInsercao) return { data: null, error: { message: 'falha simulada' } };
           const linha = { id: crypto.randomUUID(), ...insercao };
@@ -135,6 +144,7 @@ function simulado() {
       const q = {
         select: () => q,
         insert: (v) => ((insercao = v), q),
+        delete: () => ((apagar = true), q),
         in: (c, vs) => (filtros.push((l) => vs.includes(l[c])), q),
         eq: (c, v) => (filtros.push((l) => l[c] === v), q),
         order: (c, o) => ((ordem = { c, o }), q),
@@ -229,6 +239,56 @@ describe('permissões: tipo por perfil', () => {
     expect(await valores('mesa')).toEqual(['ata_ag', 'plano_atividades', 'relatorio_contas']);
     expect(await valores('ines')).toEqual(['ata_direcao', 'plano_atividades', 'relatorio_contas']);
     expect(await valores('ambos')).toEqual(TIPOS);
+  });
+});
+
+describe('DELETE /api/documentos/:id', () => {
+  const eliminar = (quem, id) => com(request(app).delete(`/api/documentos/${id}`), quem);
+  const criar = async (quem, tipo) => (await carregar(quem, { tipo })).body.documento.id;
+
+  it('apaga o ficheiro e o registo', async () => {
+    const id = await criar('ines', 'ata_direcao');
+    const res = await eliminar('ines', id);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ estado: 'ok', documento_id: id });
+    expect(tabelas.documento).toHaveLength(0);
+    expect(objetos.size).toBe(0);
+  });
+
+  it('só quem pode carregar o tipo é que elimina', async () => {
+    const daMesa = await criar('mesa', 'ata_ag');
+    const daDirecao = await criar('ines', 'ata_direcao');
+    for (const [quem, id] of [['ines', daMesa], ['mesa', daDirecao], ['marta', daMesa]]) {
+      const res = await eliminar(quem, id);
+      expect(res.status).toBe(403);
+      expect(res.body.codigo).toBe('sem_permissao');
+    }
+    expect(tabelas.documento).toHaveLength(2);
+    expect(objetos.size).toBe(2);
+    expect((await eliminar('mesa', daMesa)).status).toBe(200);
+  });
+
+  it('outra associação, id desconhecido ou inválido dá 404; sem sessão 401', async () => {
+    const id = await criar('ines', 'ata_direcao');
+    expect((await eliminar('carla', id)).status).toBe(404);
+    expect((await eliminar('ines', uuid(9))).status).toBe(404);
+    expect((await eliminar('ines', 'abc')).status).toBe(404);
+    expect((await eliminar(null, id)).status).toBe(401);
+    expect(tabelas.documento).toHaveLength(1);
+  });
+
+  it('se o ficheiro não puder ser apagado, o registo fica', async () => {
+    const id = await criar('ines', 'ata_direcao');
+    falharRemocao = true;
+    expect((await eliminar('ines', id)).status).toBe(500);
+    expect(tabelas.documento).toHaveLength(1);
+  });
+
+  it('a lista diz quem pode eliminar e quantos prazos confirmados se perdem', async () => {
+    const id = await criar('ines', 'ata_direcao');
+    tabelas.prazo_documento.push({ documento_id: id }, { documento_id: id });
+    expect((await listar('ines')).body.documentos[0]).toMatchObject({ pode_eliminar: true, total_prazos: 2 });
+    expect((await listar('mesa')).body.documentos[0].pode_eliminar).toBe(false);
   });
 });
 

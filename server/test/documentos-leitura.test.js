@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import request from 'supertest';
 import { criarApp } from '../src/app.js';
 
@@ -48,6 +48,7 @@ function reiniciar() {
       doc(DOC_B, B, U.carla.id, 'por_ler'),
     ],
     proposta_prazo: [],
+    prazo_documento: [],
   };
   leitor = async (args) => {
     chamadasLeitor.push(args);
@@ -226,6 +227,23 @@ describe('POST /api/documentos/:id/ler', () => {
     expect(JSON.stringify(res.body)).not.toContain('abc123');
     expect(estadoDe(DOC_DIRECAO)).toBe('falhou');
     expect(chamadasRpc).toHaveLength(0);
+  });
+
+  it('regista a causa no servidor, sem o texto devolvido pela IA', async () => {
+    const registo = vi.spyOn(console, 'error').mockImplementation(() => {});
+    leitor = async () => {
+      throw Object.assign(new ErroLeitura('gemini_falhou', 'x'), { cause: new Error('quota esgotada') });
+    };
+    await ler('ines', DOC_DIRECAO);
+    expect(registo).toHaveBeenLastCalledWith(`Leitura do documento ${DOC_DIRECAO} falhou (gemini_falhou). quota esgotada`);
+
+    reiniciar();
+    leitor = async () => {
+      throw Object.assign(new ErroLeitura('resposta_invalida', 'x'), { cause: new Error('texto do documento') });
+    };
+    await ler('ines', DOC_DIRECAO);
+    expect(registo).toHaveBeenLastCalledWith(`Leitura do documento ${DOC_DIRECAO} falhou (resposta_invalida).`);
+    registo.mockRestore();
   });
 
   it('falha na RPC também marca "falhou"', async () => {

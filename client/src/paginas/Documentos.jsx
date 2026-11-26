@@ -299,7 +299,71 @@ function PropostasDoDocumento({ documento, leitura, propostas, aviso, permitirDe
   );
 }
 
-function LinhaDocumento({ documento, aAbrir, onAbrir, mostrarLer, aLer, onLer }) {
+function avisoDePrazos(total) {
+  if (!total) return '';
+  return total === 1
+    ? '1 prazo confirmado a partir deste documento também é apagado e sai do calendário.'
+    : `${total} prazos confirmados a partir deste documento também são apagados e saem do calendário.`;
+}
+
+function ConfirmarEliminacao({ documento, onConfirmar, onCancelar }) {
+  const [aEliminar, setAEliminar] = useState(false);
+  const [erro, setErro] = useState('');
+  const nome = documento.titulo || documento.nome_ficheiro;
+  const prazos = avisoDePrazos(documento.total_prazos);
+
+  async function confirmar() {
+    if (aEliminar) return;
+    setAEliminar(true);
+    setErro('');
+    const resultado = await onConfirmar(documento);
+    // Com sucesso a linha desaparece: não há estado para atualizar.
+    if (resultado.ok) return;
+    setErro(resultado.mensagem);
+    setAEliminar(false);
+  }
+
+  return (
+    <div role="group" aria-label={`Confirmar a eliminação de ${nome}`} className="w-full rounded-2xl bg-perigo/10 p-4">
+      <p className="font-semibold text-perigo">{`Eliminar "${nome}"?`}</p>
+      <p className="mt-1 text-sm">O ficheiro e as propostas da IA são apagados. Não é possível anular.</p>
+      {prazos && <p className="mt-1 text-sm font-semibold">{prazos}</p>}
+      <div className="mt-3">
+        <ErroGeral mensagem={erro} />
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          disabled={aEliminar}
+          onClick={confirmar}
+          className={`${BOTAO_BASE} bg-perigo text-white`}
+        >
+          {aEliminar ? 'A eliminar…' : 'Eliminar definitivamente'}
+        </button>
+        <button
+          type="button"
+          autoFocus
+          disabled={aEliminar}
+          onClick={onCancelar}
+          className={`${BOTAO_BASE} border border-black/15 bg-white`}
+        >
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function LinhaDocumento({ documento, aAbrir, onAbrir, mostrarLer, aLer, onLer, onEliminar }) {
+  const [aConfirmar, setAConfirmar] = useState(false);
+  const botaoEliminar = useRef(null);
+  const cancelou = useRef(false);
+  useEffect(() => {
+    if (!aConfirmar && cancelou.current) {
+      cancelou.current = false;
+      botaoEliminar.current?.focus();
+    }
+  }, [aConfirmar]);
   const perfil = documento.carregado_perfil_rotulo;
   const quem = documento.carregado_por_nome
     ? `Carregado por ${documento.carregado_por_nome}`
@@ -318,7 +382,7 @@ function LinhaDocumento({ documento, aAbrir, onAbrir, mostrarLer, aLer, onLer })
           {perfil ? ` (${perfil})` : ''} · {formatarData(documento.carregado_em, { comAno: false })}
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {mostrarLer && (
           <button
             type="button"
@@ -339,7 +403,29 @@ function LinhaDocumento({ documento, aAbrir, onAbrir, mostrarLer, aLer, onLer })
         >
           Abrir
         </button>
+        {documento.pode_eliminar && (
+          <button
+            type="button"
+            ref={botaoEliminar}
+            disabled={aLer || aConfirmar}
+            onClick={() => setAConfirmar(true)}
+            aria-label={`Eliminar ${documento.titulo || documento.nome_ficheiro}`}
+            className={`h-10 rounded-full border border-perigo/40 px-5 text-sm font-semibold text-perigo disabled:opacity-50 ${FOCO}`}
+          >
+            Eliminar
+          </button>
+        )}
       </div>
+      {aConfirmar && (
+        <ConfirmarEliminacao
+          documento={documento}
+          onConfirmar={onEliminar}
+          onCancelar={() => {
+            cancelou.current = true;
+            setAConfirmar(false);
+          }}
+        />
+      )}
     </li>
   );
 }
@@ -360,6 +446,8 @@ export default function Documentos() {
   const [erroFicheiro, setErroFicheiro] = useState('');
   const [confirmacao, setConfirmacao] = useState('');
   const [aAbrirId, setAAbrirId] = useState(null);
+  const [eliminado, setEliminado] = useState('');
+  const refEliminado = useRef(null);
   const [leituras, setLeituras] = useState({});
   const [propostas, setPropostas] = useState({});
   const [avisos, setAvisos] = useState({});
@@ -401,6 +489,11 @@ export default function Documentos() {
     };
   }, [carregar, item]);
 
+  // A linha eliminada desaparece: o foco passa para a mensagem de confirmação.
+  useEffect(() => {
+    if (eliminado) refEliminado.current?.focus();
+  }, [eliminado]);
+
   async function enviar(evento) {
     evento.preventDefault();
     if (aEnviar || !tipo || !ficheiro) return;
@@ -412,6 +505,7 @@ export default function Documentos() {
     setAEnviar(true);
     setErroEnvio('');
     setConfirmacao('');
+    setEliminado('');
     try {
       const corpo = new FormData();
       corpo.append('tipo', tipo);
@@ -537,6 +631,12 @@ export default function Documentos() {
         const data = formatarData(prazo.data ?? proposta.data);
         const quem = quemDecidiu(prazo.confirmado_por_nome, prazo.confirmado_perfil_rotulo);
         removerProposta(proposta.documento_id, proposta.id);
+        setEstado((e) => ({
+          ...e,
+          documentos: e.documentos.map((d) =>
+            d.id === proposta.documento_id ? { ...d, total_prazos: (d.total_prazos ?? 0) + 1 } : d,
+          ),
+        }));
         avisar(
           proposta.documento_id,
           'ok',
@@ -594,6 +694,22 @@ export default function Documentos() {
     } finally {
       aLerRef.current.delete(documento.id);
     }
+  }
+
+  async function eliminar(documento) {
+    try {
+      await apiFetch(`/api/documentos/${encodeURIComponent(documento.id)}`, { method: 'DELETE' });
+    } catch (erro) {
+      if (erro instanceof NaoAutorizado) return { ok: false, mensagem: '' };
+      // 404: já tinha sido eliminado, por isso sai da lista na mesma.
+      if (!(erro instanceof ErroApi && erro.status === 404)) {
+        return { ok: false, mensagem: erro instanceof ErroApi ? erro.message : SERVICO_INDISPONIVEL };
+      }
+    }
+    setEstado((e) => ({ ...e, documentos: e.documentos.filter((d) => d.id !== documento.id) }));
+    setConfirmacao('');
+    setEliminado(`Documento "${documento.titulo || documento.nome_ficheiro}" eliminado.`);
+    return { ok: true };
   }
 
   async function abrir(documento) {
@@ -684,6 +800,17 @@ export default function Documentos() {
             </div>
           </form>
 
+          {eliminado && (
+            <p
+              ref={refEliminado}
+              tabIndex={-1}
+              role="status"
+              className="mb-3 rounded-2xl bg-verde-claro px-4 py-3 text-sm text-verde"
+            >
+              {eliminado}
+            </p>
+          )}
+
           {estado.documentos.length === 0 ? (
             <p className="text-cinza">Ainda não há documentos.</p>
           ) : (
@@ -697,6 +824,7 @@ export default function Documentos() {
                   mostrarLer={veIA && podeLer(d, perfis, utilizadorId)}
                   aLer={leituras[d.id]?.fase === 'a_ler'}
                   onLer={ler}
+                  onEliminar={eliminar}
                 />
               ))}
             </ul>

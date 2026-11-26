@@ -6,6 +6,8 @@ import { PDFParse } from 'pdf-parse';
 
 export const MODELO_POR_DEFEITO = 'gemini-3.5-flash';
 export const TIMEOUT_GEMINI_MS = 30_000;
+/** Pausas antes de repetir um pedido recusado com 503 (modelo sobrecarregado). */
+export const ESPERAS_REPETICAO_MS = [2_000, 5_000];
 export const MAX_CARACTERES_TEXTO = 60_000;
 export const MAX_PROPOSTAS = 50;
 export const MIN_CARACTERES_UTEIS = 20;
@@ -113,14 +115,36 @@ function comTimeout(promessa, ms, aoExpirar) {
   return Promise.race([promessa, limite]).finally(() => clearTimeout(temporizador));
 }
 
+const pausa = (ms) => new Promise((resolver) => setTimeout(resolver, ms));
+
+/** Repete o pedido enquanto a resposta for 503 e houver pausas por usar. Outros erros passam logo. */
+async function repetirSeSobrecarregado(pedir, esperasMs, sinal) {
+  for (let tentativa = 0; ; tentativa += 1) {
+    try {
+      return await pedir();
+    } catch (e) {
+      if (e?.status !== 503 || tentativa >= esperasMs.length || sinal.aborted) throw e;
+      await pausa(esperasMs[tentativa]);
+      if (sinal.aborted) throw e;
+    }
+  }
+}
+
 /**
  * Cliente da Gemini API. O SDK só é carregado no primeiro pedido, por isso criar o cliente
  * sem chave não rebenta no arranque: o erro 'gemini_falhou' surge em gerarJson.
- * @param {{ apiKey?: string, modelo?: string, timeoutMs?: number, sdk?: object }} opcoes
+ * O limite `timeoutMs` cobre o pedido inteiro, repetições incluídas.
+ * @param {{ apiKey?: string, modelo?: string, timeoutMs?: number, esperasMs?: number[], sdk?: object }} opcoes
  *   `sdk` é só para testes (objeto com models.generateContent).
  * @returns {{ gerarJson: (p: { prompt: string, esquema: object }) => Promise<object> }}
  */
-export function criarClienteGemini({ apiKey, modelo, timeoutMs = TIMEOUT_GEMINI_MS, sdk } = {}) {
+export function criarClienteGemini({
+  apiKey,
+  modelo,
+  timeoutMs = TIMEOUT_GEMINI_MS,
+  esperasMs = ESPERAS_REPETICAO_MS,
+  sdk,
+} = {}) {
   const modeloUsado = modelo || MODELO_POR_DEFEITO;
   let ia = sdk ?? null;
 
@@ -142,7 +166,7 @@ export function criarClienteGemini({ apiKey, modelo, timeoutMs = TIMEOUT_GEMINI_
         resposta = await comTimeout(
           (async () => {
             const cliente = await obterSdk();
-            return cliente.models.generateContent({
+            const pedido = {
               model: modeloUsado,
               contents: prompt,
               config: {
@@ -151,7 +175,12 @@ export function criarClienteGemini({ apiKey, modelo, timeoutMs = TIMEOUT_GEMINI_
                 temperature: 0,
                 abortSignal: controlador.signal,
               },
-            });
+            };
+            return repetirSeSobrecarregado(
+              () => cliente.models.generateContent(pedido),
+              esperasMs,
+              controlador.signal,
+            );
           })(),
           timeoutMs,
           () => controlador.abort(),
