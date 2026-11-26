@@ -1,6 +1,6 @@
 # Estado do desenvolvimento
 
-Atualizado: 2026-11-12
+Atualizado: 2026-11-26
 
 ## Sprint atual
 Sprint 3 (12 a 25 nov 2026): documentos com IA, calendário, sócios e quotas. Detalhe em `docs/sprints/sprint-3.md`.
@@ -54,3 +54,5 @@ Acabamentos (12 nov 2026, fora das histórias): teste `server/test/ia-leitura.te
 Gemini real (12 nov 2026): testada de ponta a ponta no Supabase local com a ata fictícia `supabase/seed-ficheiros/ata-ag-ficticia.pdf` (ler com IA, editar a data, confirmar, ver no calendário). O modelo por omissão passa a `gemini-3.5-flash` (`gemini-2.5-flash` já não está disponível para chaves novas; 3.7 e 3.8 passam dos 30 s do limite). O `npm run dev` do servidor vigia só `src` e `ia`: no Windows o `--watch` reiniciava o servidor a meio da leitura ao carregar módulos de `node_modules`, o que dava 500. A IA propôs o ano 2027 para uma data sem ano na ata; a pessoa corrige ao editar. Migration `20261118100000` aplicada também ao Supabase local. 'Rejeitar' só testado nos testes automáticos (a ata gerou uma proposta). Testes: servidor 604 ok, lint ok.
 
 Atualizado pelo `escriba` em cada `/concluir`.
+
+Regras da câmara (26 nov 2026, decisão fora das histórias): as regras do concelho passam a ser os modelos dos pedidos da câmara (ver o histórico em `docs/produto/visao-e-ambito.md`). A implementação da página da câmara continua em fev–mai 2027. Já feito: docs de produto atualizados; migration `20261126100000` (aplicada ao Supabase local e remoto) com as regras do Sardoal pelos requerimentos da câmara: ruído e recinto com 15 dias corridos, Audiogest em vez de PassMúsica, SPA, Audiogest e seguros com o prazo do requerimento nas festas do Sardoal, prova desportiva com 30 dias; o motor aceita `substitui_regra_id` (uma regra do concelho substitui a nacional). No caso de referência, o prazo crítico passa de 9 out para 16 out. Os eventos já existentes só recalculam as tarefas quando são editados. Os modelos reais da AJS ficam em `docs/_fonte/camara-sardoal/`, fora do git (têm dados pessoais). Testes: servidor 608 ok, client 202 ok, lint ok.

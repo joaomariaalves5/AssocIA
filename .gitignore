@@ -10,3 +10,6 @@ dist/
 # Ficheiros gerados pela CLI do Supabase
 supabase/.branches/
 supabase/.temp/
+
+# Modelos reais da AJS/câmara do Sardoal: têm dados pessoais, não versionar
+docs/_fonte/camara-sardoal/

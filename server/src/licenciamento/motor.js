@@ -16,14 +16,15 @@
 //   Colunas: id, categoria_regra_id, concelho_id (nulo = nacional), tarefa, antecedencia_valor,
 //   antecedencia_tipo ('uteis'|'corridos'), fonte, data_verificacao, a_verificar,
 //   tipos_evento (nulo ou [] = todos), condicao_inclui (todas as chaves a true no evento),
-//   enquadramento_ambiguo, quem_perguntar, observacoes, ordem.
+//   enquadramento_ambiguo, quem_perguntar, observacoes, ordem, substitui_regra_id (regra nacional que
+//   esta regra do concelho substitui quando se aplica).
 // feriados: [{ data, nome, ambito }]
 //
 // Tarefa: { regra_id, entidade, tarefa, prazo (AAAA-MM-DD|null), fonte, data_verificacao, a_verificar,
 //   quem_perguntar, estado_enquadramento: 'confirmado'|'a_confirmar', observacoes, ordem }
 //
 // Ordenação (estável): categoria_ordem (0 se ausente), depois ordem da regra, depois posição original.
-// Nunca se descarta uma regra aplicável.
+// Nunca se descarta uma regra aplicável, exceto a regra nacional substituída por uma regra do concelho aplicável.
 
 import { paraDataUtc, paraIso, recuarCorridos, recuarUteis } from './datas.js';
 
@@ -83,9 +84,12 @@ export function gerarChecklist(evento, regras, feriados) {
       .map(paraIso),
   );
 
-  return regras
-    .map((regra, pos) => ({ regra, pos }))
-    .filter(({ regra }) => aplica(regra, evento))
+  const aplicaveis = regras.map((regra, pos) => ({ regra, pos })).filter(({ regra }) => aplica(regra, evento));
+  // Uma regra do concelho que se aplica pode substituir uma regra nacional (substitui_regra_id).
+  const substituidas = new Set(aplicaveis.map(({ regra }) => regra.substitui_regra_id).filter((id) => !vazio(id)));
+
+  return aplicaveis
+    .filter(({ regra }) => !substituidas.has(regra.id))
     .map(({ regra, pos }) => {
       const entidade = regra.categoria ?? regra.categoria_nome ?? null;
       const aConfirmar = regra.enquadramento_ambiguo === true || vazio(regra.fonte);
