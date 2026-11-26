@@ -67,5 +67,6 @@ Cada fluxo indica os ecrãs pela numeração de `ecras.md` (por exemplo, B7 é "
 
 1. A associação pede a conta municipal (A10).
 2. A equipa AssocIA valida o pedido na administração (D2).
-3. Depois de validada, a câmara mantém as regras do concelho (C1).
-4. Se a câmara não aderir, a equipa AssocIA mantém as regras, marcadas como "verificadas pela equipa AssocIA".
+3. Depois de validada, a câmara carrega os modelos dos pedidos em branco (C1). A IA propõe a ficha de cada modelo (antecedência, documentos a juntar, quando se aplica) e a câmara confirma, edita ou rejeita.
+4. Ao publicar, todas as associações do concelho veem os modelos e a checklist dos eventos passa a usá-los.
+5. Se a câmara não aderir, a equipa AssocIA carrega os modelos e mantém as regras, marcadas como "verificadas pela equipa AssocIA" (D4).

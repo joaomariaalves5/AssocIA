@@ -15,6 +15,8 @@ A IA lê o plano de atividades e as atas e propõe prazos e eventos, com o trech
 - Cada regra mostra fonte e data de verificação.
 - Casos ambíguos aparecem como "Enquadramento a confirmar", com a indicação "Quem perguntar".
 - Segue regras fixas (tipo de evento × concelho). **A IA não decide licenças.**
+- Nas tarefas da câmara, mostra o modelo do pedido para descarregar e para onde o enviar. A associação preenche o modelo fora da app, envia-o do seu email e marca a tarefa como tratada.
+- Os documentos que o modelo da câmara manda juntar (seguro, SPA, Audiogest, comunicação à IGAC…) aparecem como tarefas das respetivas entidades, com o prazo do requerimento a que se juntam.
 - Cada tarefa tratada regista quem a tratou e com que perfil.
 
 ### 3. Gestão de sócios
@@ -26,18 +28,22 @@ Fichas, quotas (registar pagamentos, lembretes), convocatórias da AG e lista de
 - Repositório de documentos, com quem carregou cada um.
 - Burocracias: RCBE, IPDJ/RNAJ e PAJ, mandato com linha temporal, relatório do apoio municipal.
 - Convocatórias da AG: destinatários calculados, antecedência dos estatutos, pré-visualização.
-- Regras por concelho, com conta gratuita da câmara. Se a câmara não aderir, a equipa AssocIA mantém a base, marcada "verificadas pela equipa AssocIA".
+- Modelos e regras por concelho, com conta gratuita da câmara (ver "Câmara municipal"). Se a câmara não aderir, a equipa AssocIA carrega os modelos e mantém as regras, marcadas "verificadas pela equipa AssocIA".
 - Notificações na app: IA, câmara, prazos, atividade e sistema.
 - Definições e subscrição: plano, renovação, pagamento, recibos de teste, exportação de dados (RGPD) e eliminação da conta.
 
 ## Fases seguintes (fora do MVP)
-Assistente de perguntas (RAG, cita sempre a fonte, responde "não sei, pergunte à câmara" quando não tem resposta); passagem de testemunho; modelos de documentos; tesouraria; MB Way e Multibanco; sócios menores; mais concelhos.
+Assistente de perguntas (RAG, cita sempre a fonte, responde "não sei, pergunte à câmara" quando não tem resposta); passagem de testemunho; modelos de documentos internos da associação (ata, convocatória, plano de atividades, relatório de contas, parecer do conselho fiscal); preencher os modelos da câmara com os dados da associação e do evento; tesouraria; MB Way e Multibanco; sócios menores; mais concelhos.
 
 ## Câmara municipal (no MVP)
-- Uma única página com 8 categorias: música gravada (DJ); música ao vivo; licença especial de ruído; divertimento público em recinto improvisado; cedência de espaços municipais; venda de bebidas e comida; ocupação da via pública; comunicação prévia de espetáculos.
-- Cada categoria tem antecedência, onde se pede, documentos, taxa, fonte, nota para as associações e, opcionalmente, um PDF.
+- **As regras do concelho são os modelos da câmara.** A câmara carrega na sua conta, em branco (Word ou PDF), os modelos dos pedidos que as associações lhe fazem: requerimentos (recinto, ruído, provas desportivas…), formulários de apoio ao associativismo e minutas de cartas (cedência de espaço, cedência de material, isenção de taxas).
+- Todas as associações do concelho veem e descarregam os modelos publicados pela sua câmara.
+- Cada modelo tem uma ficha: para que serve (etiqueta: música gravada, música ao vivo, ruído, recinto ou divertimento público, cedência de espaço, cedência de material, isenção de taxas, venda de bebidas e comida, via pública, provas desportivas, apoio ao associativismo), quando se aplica (características do evento), antecedência (tal como o modelo a escreve, em dias corridos ou úteis), para onde enviar (email ou balcão), documentos a juntar, taxa, fonte e data de verificação.
+- A IA lê o modelo carregado e propõe a ficha, com o trecho de origem de cada campo. A câmara confirma, edita ou rejeita. Os modelos vão em branco, por isso não levam dados pessoais à IA.
+- A câmara mantém também os contactos por assunto (para onde enviar cada pedido).
+- Ao substituir um modelo, as associações passam a ver a versão nova, com a data. A anterior fica no histórico.
 - Ao publicar, mostra o impacto (por exemplo, "3 associações com 4 eventos afetados").
-- As regras nacionais (IGAC, SPA, PassMúsica, seguro RC, RCBE, IPDJ, RNAJ) são mantidas pela equipa AssocIA e só têm leitura para a câmara.
+- As regras nacionais (IGAC, SPA, Audiogest, seguro RC, RCBE, IPDJ, RNAJ) são mantidas pela equipa AssocIA e só têm leitura para a câmara.
 
 ## Administração AssocIA (uso interno)
 Painel (associações ativas, experimentais, câmaras, receita anual recorrente); contas (filtros, validar ou recusar pedidos de conta municipal); concelhos (estado das regras, lista de espera); regras de concelhos sem conta municipal; base verificada nacional.

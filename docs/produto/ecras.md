@@ -39,7 +39,7 @@ A numeração é a da especificação. A tabela no fim liga cada ecrã ao mockup
 22. Passagem de testemunho (fora do MVP)
 
 ## C · Câmara (1)
-1. Regras do concelho, por categoria
+1. Modelos e regras do concelho
 
 ## D · Administrador AssocIA (5)
 1. Painel de administração
@@ -102,11 +102,11 @@ O código-fonte dos mockups (HTML e um script que os exporta para PNG) está em 
 | B20 Painel no telemóvel | B20-painel-telemovel.png | Fica para fev–mai 2027 |
 | B21 Checklist no telemóvel | B21-checklist-telemovel.png | Fica para fev–mai 2027 |
 | B22 Passagem de testemunho | B22-passagem-testemunho.png | Fora do MVP |
-| C1 Regras do concelho | C1-regras-concelho.png | Variante: C1-regras-concelho-publicada.png. As 8 categorias numa só página |
+| C1 Modelos e regras do concelho | C1-regras-concelho.png | Variante: C1-regras-concelho-publicada.png. A câmara carrega os modelos dos pedidos e confirma a ficha de cada um, proposta pela IA. O mockup mostra 8 categorias e está desatualizado neste ponto (decisão de 26 nov 2026) |
 | D1 Painel de administração | D1-painel-admin.png |  |
 | D2 Contas | D2-contas.png |  |
 | D3 Concelhos | D3-concelhos.png |  |
-| D4 Regras de concelhos sem conta | D4-regras-sem-conta.png |  |
+| D4 Regras de concelhos sem conta | D4-regras-sem-conta.png | A equipa AssocIA carrega os modelos do concelho e confirma as fichas |
 | D5 Base verificada nacional | D5-base-nacional.png |  |
 
 Resumo: os 38 ecrãs têm mockup. Mais 6 variantes de estado. Os menus mostram "Tesouraria" e "Assistente" com a etiqueta "breve", e a Mesa da AG e o Colaborador têm menus reduzidos (ver "Menus por perfil").

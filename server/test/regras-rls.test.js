@@ -52,8 +52,20 @@ describe('regras de licenciamento: leitura', () => {
   it('um utilizador autenticado lê categorias, regras e feriados', async () => {
     await comoUtilizador(INES, async (q) => {
       expect((await q('select id from public.categoria_regra')).rows).toHaveLength(5);
-      expect((await q('select id from public.regra_licenciamento')).rows).toHaveLength(11);
+      expect((await q('select id from public.regra_licenciamento')).rows).toHaveLength(16);
       expect((await q('select id from public.feriado')).rows).toHaveLength(26);
+    });
+  });
+
+  it('as regras do Sardoal seguem os modelos da câmara (26 nov 2026)', async () => {
+    await comoUtilizador(INES, async (q) => {
+      const cats = (await q('select nome from public.categoria_regra')).rows.map((r) => r.nome);
+      expect(cats).toContain('Audiogest');
+      expect(cats).not.toContain('PassMúsica');
+      const ruido = (await q("select antecedencia_valor, antecedencia_tipo, a_verificar, data_verificacao::text d from public.regra_licenciamento where tarefa = 'Licença especial de ruído'")).rows;
+      expect(ruido).toEqual([{ antecedencia_valor: 15, antecedencia_tipo: 'corridos', a_verificar: false, d: '2026-11-26' }]);
+      const subs = (await q('select count(*)::int n from public.regra_licenciamento where substitui_regra_id is not null')).rows[0].n;
+      expect(subs).toBe(4);
     });
   });
 
@@ -64,10 +76,13 @@ describe('regras de licenciamento: leitura', () => {
          from public.regra_licenciamento order by ordem, tarefa`,
       );
       expect(rows.filter((r) => r.nacional)).toHaveLength(6);
-      expect(rows.every((r) => r.data_verificacao === null)).toBe(true);
+      // Verificadas: as que vêm dos requerimentos da câmara do Sardoal (26 nov 2026). As outras continuam por verificar.
+      const verificadas = rows.filter((r) => r.data_verificacao !== null);
+      expect(verificadas).toHaveLength(7);
+      expect(verificadas.every((r) => !r.nacional && r.a_verificar === false && /Câmara Municipal de Sardoal/.test(r.fonte))).toBe(true);
+      expect(rows.filter((r) => r.data_verificacao === null).every((r) => r.a_verificar === true)).toBe(true);
       const ruido = rows.find((r) => r.tarefa === 'Licença especial de ruído');
-      expect(rows.every((r) => r.a_verificar === true)).toBe(true);
-      expect(ruido.fonte).toBe('Regra comum da câmara municipal');
+      expect(ruido.fonte).toMatch(/Requerimentos da Câmara Municipal de Sardoal/);
       expect(rows.filter((r) => r.fonte === null).map((r) => r.tarefa).sort()).toEqual([
         'Confirmar que licenças e comunicações se aplicam a este tipo de evento',
         'Registo de promotor ocasional',

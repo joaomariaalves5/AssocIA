@@ -16,6 +16,8 @@ Linguagens: JavaScript e SQL.
 - Autenticação do Supabase.
 - Permissões validadas no servidor.
 - Acesso por associação na base de dados (RLS).
+- Os modelos da câmara são lidos por todas as associações do mesmo concelho. Só a conta da câmara e a equipa AssocIA os alteram.
+- Modelos preenchidos com dados reais (por exemplo, os da AJS em `docs/_fonte/camara-sardoal/`) não entram no repositório, nas seeds nem na IA. A câmara carrega os modelos em branco.
 - HTTPS.
 - Dados fictícios nos testes com IA.
 - Gemini gratuito: os dados podem ser usados pela Google. Só dados fictícios ou anonimizados.
@@ -26,7 +28,7 @@ Linguagens: JavaScript e SQL.
 - **Custo efetivo do MVP:** 0 €.
 
 ## Modelo de dados (entidades)
-Associação, plano, utilizador, perfil, sócio, quota, documento, proposta da IA, prazo, evento, tarefa da checklist, alerta enviado, categoria de regra, regra de concelho, concelho, conta de câmara.
+Associação, plano, utilizador, perfil, sócio, quota, documento, proposta da IA, prazo, evento, tarefa da checklist, alerta enviado, regra (nacional ou do concelho), modelo da câmara (ficheiro, ficha e versões), concelho, conta de câmara.
 
 Cada entidade com dados de associação tem `associacao_id`. O desenho das tabelas é da responsabilidade de `dev-supabase`.
 

@@ -16,15 +16,23 @@ let seq = 0;
 const r = (cat, catOrdem, extra) => ({ ...base, id: `r${++seq}`, categoria: cat, categoria_ordem: catOrdem, ...extra });
 const FESTA = ['festa_baile_musica'];
 
+const SPA_NAC = r('SPA', 3, { tarefa: 'Licença de direitos de autor', antecedencia_valor: 7, antecedencia_tipo: 'corridos', tipos_evento: FESTA, ordem: 20 });
+const AUDIO_NAC = r('Audiogest', 4, { tarefa: 'Licença de direitos conexos', antecedencia_valor: 7, antecedencia_tipo: 'corridos', tipos_evento: FESTA, condicao_inclui: { musica_gravada: true }, ordem: 30 });
+const RC_NAC = r('Seguradora', 5, { tarefa: 'Seguro de responsabilidade civil', antecedencia_valor: 15, antecedencia_tipo: 'corridos', tipos_evento: null, ordem: 40 });
+const AP_NAC = r('Seguradora', 5, { tarefa: 'Seguro de acidentes pessoais', ordem: 50 });
+// No Sardoal, os anexos do requerimento substituem as regras nacionais nas festas (15 dias corridos).
+const anexoSardoal = (nacional) => r(nacional.categoria, nacional.categoria_ordem, {
+  concelho_id: SARDOAL, substitui_regra_id: nacional.id, tarefa: nacional.tarefa, antecedencia_valor: 15,
+  antecedencia_tipo: 'corridos', a_verificar: false, tipos_evento: FESTA, condicao_inclui: nacional.condicao_inclui, ordem: nacional.ordem,
+});
+
 const REGRAS = [
   r('IGAC', 2, { tarefa: 'Registo de promotor ocasional', tipos_evento: FESTA, fonte: null, enquadramento_ambiguo: true, quem_perguntar: 'IGAC', ordem: 10 }),
-  r('SPA', 3, { tarefa: 'Licença de direitos de autor', antecedencia_valor: 7, antecedencia_tipo: 'corridos', tipos_evento: FESTA, ordem: 20 }),
-  r('PassMúsica', 4, { tarefa: 'Licença de direitos conexos', antecedencia_valor: 7, antecedencia_tipo: 'corridos', tipos_evento: FESTA, condicao_inclui: { musica_gravada: true }, ordem: 30 }),
-  r('Seguradora', 5, { tarefa: 'Seguro de responsabilidade civil', antecedencia_valor: 15, antecedencia_tipo: 'corridos', tipos_evento: null, ordem: 40 }),
-  r('Seguradora', 5, { tarefa: 'Seguro de acidentes pessoais', ordem: 50 }),
+  SPA_NAC, AUDIO_NAC, RC_NAC, AP_NAC,
+  anexoSardoal(SPA_NAC), anexoSardoal(AUDIO_NAC), anexoSardoal(RC_NAC), anexoSardoal(AP_NAC),
   r('Câmara municipal', 1, { concelho_id: SARDOAL, tarefa: 'Pedido de cedência do Mercado Municipal', condicao_inclui: { espaco_municipal: true }, ordem: 10 }),
-  r('Câmara municipal', 1, { concelho_id: SARDOAL, tarefa: 'Licença especial de ruído', antecedencia_valor: 15, antecedencia_tipo: 'uteis', a_verificar: true, tipos_evento: FESTA, ordem: 20 }),
-  r('Câmara municipal', 1, { concelho_id: SARDOAL, tarefa: 'Licença de divertimento público em recinto improvisado', antecedencia_valor: 15, antecedencia_tipo: 'uteis', tipos_evento: FESTA, enquadramento_ambiguo: true, quem_perguntar: 'Serviços de licenciamento da Câmara Municipal do Sardoal', ordem: 30 }),
+  r('Câmara municipal', 1, { concelho_id: SARDOAL, tarefa: 'Licença especial de ruído', antecedencia_valor: 15, antecedencia_tipo: 'corridos', a_verificar: false, tipos_evento: FESTA, ordem: 20 }),
+  r('Câmara municipal', 1, { concelho_id: SARDOAL, tarefa: 'Licença de recinto (diversão provisória ou acidental)', antecedencia_valor: 15, antecedencia_tipo: 'corridos', tipos_evento: FESTA, enquadramento_ambiguo: true, quem_perguntar: 'Serviços de licenciamento da Câmara Municipal do Sardoal', ordem: 30 }),
   r('Câmara municipal', 1, { concelho_id: SARDOAL, tarefa: 'Comunicação da venda de bebidas', condicao_inclui: { venda_bebidas: true }, ordem: 40 }),
   r('Câmara municipal', 1, { concelho_id: SARDOAL, tarefa: 'Confirmar bombeiros ou GNR', ordem: 50 }),
   r('Câmara municipal', 1, { tarefa: 'Confirmar que licenças e comunicações se aplicam a este tipo de evento', tipos_evento: ['concerto', 'feira', 'atividade_desportiva', 'outro'], fonte: null, a_verificar: true, enquadramento_ambiguo: true, quem_perguntar: 'Serviços de licenciamento da câmara municipal', ordem: 60 }),
@@ -52,20 +60,22 @@ describe('gerarChecklist - caso de referência', () => {
   const ts = gerarChecklist(FESTA_EV, REGRAS, FERIADOS);
   it('10 tarefas de 5 entidades, ordenadas', () => {
     expect(ts).toHaveLength(10);
-    expect(new Set(ts.map((t) => t.entidade))).toEqual(new Set(['Câmara municipal', 'IGAC', 'SPA', 'PassMúsica', 'Seguradora']));
+    expect(new Set(ts.map((t) => t.entidade))).toEqual(new Set(['Câmara municipal', 'IGAC', 'SPA', 'Audiogest', 'Seguradora']));
     expect(ts[0].entidade).toBe('Câmara municipal');
     expect(ts.slice(0, 5).map((t) => t.ordem)).toEqual([10, 20, 30, 40, 50]);
     expect(ts[9].tarefa).toBe('Seguro de acidentes pessoais');
   });
   it('prazos', () => {
-    expect(porNome(ts, 'ruído').prazo).toBe('2026-10-12');
+    // Modelo da câmara do Sardoal: "15 dias" corridos; os anexos têm o prazo do requerimento.
+    expect(porNome(ts, 'ruído').prazo).toBe('2026-10-16');
+    expect(porNome(ts, 'recinto').prazo).toBe('2026-10-16');
     expect(porNome(ts, 'responsabilidade civil').prazo).toBe('2026-10-16');
-    expect(porNome(ts, 'direitos de autor').prazo).toBe('2026-10-24');
-    expect(porNome(ts, 'direitos conexos').prazo).toBe('2026-10-24');
-    expect(porNome(ts, 'acidentes').prazo).toBeNull();
+    expect(porNome(ts, 'direitos de autor').prazo).toBe('2026-10-16');
+    expect(porNome(ts, 'direitos conexos').prazo).toBe('2026-10-16');
+    expect(porNome(ts, 'acidentes').prazo).toBe('2026-10-16');
   });
   it('enquadramento a confirmar com quem perguntar', () => {
-    for (const nome of ['promotor', 'divertimento público']) {
+    for (const nome of ['promotor', 'recinto']) {
       const t = porNome(ts, nome);
       expect(t.estado_enquadramento).toBe('a_confirmar');
       expect(t.quem_perguntar).toBeTruthy();
@@ -134,5 +144,29 @@ describe('gerarChecklist - outros casos', () => {
   it('erro claro sem início', () => {
     expect(() => gerarChecklist({ ...FESTA_EV, inicio: undefined }, REGRAS, FERIADOS))
       .toThrow('O evento tem de ter uma data de início válida.');
+  });
+});
+
+describe('regras do concelho que substituem regras nacionais', () => {
+  it('no Sardoal, cada anexo aparece uma só vez, com a versão do concelho', () => {
+    const ts = gerarChecklist(FESTA_EV, REGRAS, FERIADOS);
+    for (const nome of ['direitos de autor', 'direitos conexos', 'responsabilidade civil', 'acidentes']) {
+      const iguais = ts.filter((t) => t.tarefa.includes(nome));
+      expect(iguais).toHaveLength(1);
+      expect(iguais[0].a_verificar).toBe(false);
+    }
+  });
+
+  it('noutro concelho fica a regra nacional', () => {
+    const ts = gerarChecklist({ ...FESTA_EV, concelho_id: 'outro-concelho' }, REGRAS, FERIADOS);
+    expect(porNome(ts, 'direitos de autor').prazo).toBe('2026-10-24');
+    expect(porNome(ts, 'acidentes').prazo).toBeNull();
+    expect(ts.filter((t) => t.tarefa.includes('acidentes'))).toHaveLength(1);
+  });
+
+  it('no Sardoal, fora das festas, fica a regra nacional dos seguros', () => {
+    const ts = gerarChecklist({ ...FESTA_EV, tipo: 'feira', inclui: {} }, REGRAS, FERIADOS);
+    expect(porNome(ts, 'acidentes').prazo).toBeNull();
+    expect(porNome(ts, 'acidentes').a_verificar).toBe(true);
   });
 });

@@ -3,8 +3,8 @@
 ## O produto
 - **Nome:** AssocIA. **Slogan:** "Menos papelada, mais associação!"
 - **O que é:** plataforma web (SaaS) para associações juvenis, desportivas, culturais e recreativas, geridas por voluntários. Junta num só sítio a burocracia (prazos, licenças de eventos, RCBE, IPDJ, mandatos), a gestão de sócios e a leitura de documentos com IA.
-- **Problema:** voluntários sem formação administrativa. Um evento com música obriga a tratar com câmara, IGAC, SPA, PassMúsica e seguradora, cada uma com o seu prazo. Um prazo falhado custa um apoio (até 1.500 € no apoio pontual do IPDJ), uma coima ou o cancelamento do evento. Quando a direção muda, o conhecimento perde-se.
-- **Diferenciação:** junta sócios e burocracia; a IA lê os documentos da própria associação; cada regra tem fonte e data; quando não há certeza, diz a quem perguntar; as câmaras mantêm as regras do concelho.
+- **Problema:** voluntários sem formação administrativa. Um evento com música obriga a tratar com câmara, IGAC, SPA, Audiogest e seguradora, cada uma com o seu prazo. Um prazo falhado custa um apoio (até 1.500 € no apoio pontual do IPDJ), uma coima ou o cancelamento do evento. Quando a direção muda, o conhecimento perde-se.
+- **Diferenciação:** junta sócios e burocracia; a IA lê os documentos da própria associação; cada regra tem fonte e data; quando não há certeza, diz a quem perguntar; as câmaras partilham os modelos dos seus pedidos e as regras do concelho saem desses modelos.
 - **Piloto:** concelho do Sardoal. Associação: Estímulo – Associação de Jovens do Sardoal.
 
 ## Planos e negócio
@@ -18,7 +18,7 @@
 - Pagamentos reais ficam fora do MVP. Stripe fica em modo de teste.
 
 ## MVP demonstrável (11 dez 2026)
-**Dentro:** registo com escolha de plano e pagamento Stripe em modo de teste; os 3 perfis com permissões; documentos lidos pela IA que geram o calendário; checklist de licenças por evento; sócios, quotas e convocatórias; RCBE, IPDJ e mandato; alertas por email; página de regras da câmara, por categoria; área de administrador AssocIA.
+**Dentro:** registo com escolha de plano e pagamento Stripe em modo de teste; os 3 perfis com permissões; documentos lidos pela IA que geram o calendário; checklist de licenças por evento; sócios, quotas e convocatórias; RCBE, IPDJ e mandato; alertas por email; modelos e regras da câmara, partilhados com as associações do concelho; área de administrador AssocIA.
 
 **Fora:** pagamentos reais; concelhos além do Sardoal; tesouraria (aparece como "em breve"); assistente de perguntas (aparece como "em breve"); sócios menores (stand-by); passagem de testemunho; pagamento de quotas por MB Way e Multibanco.
 
@@ -43,3 +43,4 @@ Este modelo prevalece sobre os mockups. Os mockups originais mostravam um plano 
 - 2026-10-29: os 38 ecrãs foram refeitos em HTML com o logótipo oficial, o mesmo tipo de letra e a mesma paleta, e exportados para PNG (`docs/mockups/`, fonte em `docs/mockups/_fonte-html/`). Dois planos, três perfis, registo em 4 passos e sem sócios menores. Os PNG antigos que sobram devem ser apagados.
 - 2026-10-30: o registo da associação tem 3 passos (associação, plano, equipa) até haver pagamento com Stripe (fev–mai 2027). O passo equipa só permite "convidar mais tarde"; os convites por email estão em Utilizadores e perfis (B14, AS-6). Uma associação por utilizador no MVP.
 - 2026-10-29: âmbito até 11 dez fechado no planeamento do sprint 1 (ver "MVP demonstrável"). Sprints de 2 semanas. Detalhe em `docs/sprints/sprint-1.md`.
+- 2026-11-26: as regras do concelho passam a ser os modelos dos pedidos da câmara. A câmara carrega-os em branco, a IA propõe a ficha de cada um (antecedência, documentos a juntar, quando se aplica) e a câmara confirma; todas as associações do concelho os veem. Quando um modelo da câmara contradiz outra fonte, vale o modelo: no Sardoal, ruído e recinto com 15 dias corridos (não úteis) e Audiogest em vez de PassMúsica, e os anexos têm o prazo do requerimento. Motivo: os modelos são o que a associação precisa de facto, são mais fáceis de manter pela câmara e reduzem o risco de interpretarmos mal a lei. Implementação em fev–mai 2027, com a página da câmara. Pré-preenchimento dos modelos e modelos internos da associação ficam para fases seguintes.

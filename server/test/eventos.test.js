@@ -19,7 +19,7 @@ const tk = (k) => `token-${k}`;
 const CAT = {
   igac: { nome: 'IGAC', ordem: 2 },
   spa: { nome: 'SPA', ordem: 3 },
-  pass: { nome: 'PassMúsica', ordem: 4 },
+  pass: { nome: 'Audiogest', ordem: 4 },
   seg: { nome: 'Seguradora', ordem: 5 },
   cam: { nome: 'Câmara municipal', ordem: 1 },
 };
@@ -38,8 +38,8 @@ const REGRAS = [
   r(CAT.seg, { tarefa: 'Seguro de responsabilidade civil', antecedencia_valor: 15, antecedencia_tipo: 'corridos', ordem: 40 }),
   r(CAT.seg, { tarefa: 'Seguro de acidentes pessoais', ordem: 50 }),
   r(CAT.cam, { concelho_id: SARDOAL, tarefa: 'Pedido de cedência do Mercado Municipal', condicao_inclui: { espaco_municipal: true }, ordem: 10 }),
-  r(CAT.cam, { concelho_id: SARDOAL, tarefa: 'Licença especial de ruído', antecedencia_valor: 15, antecedencia_tipo: 'uteis', tipos_evento: FESTA, ordem: 20 }),
-  r(CAT.cam, { concelho_id: SARDOAL, tarefa: 'Licença de divertimento público', antecedencia_valor: 15, antecedencia_tipo: 'uteis', tipos_evento: FESTA, enquadramento_ambiguo: true, quem_perguntar: 'Serviços da câmara', ordem: 30 }),
+  r(CAT.cam, { concelho_id: SARDOAL, tarefa: 'Licença especial de ruído', antecedencia_valor: 15, antecedencia_tipo: 'corridos', tipos_evento: FESTA, ordem: 20 }),
+  r(CAT.cam, { concelho_id: SARDOAL, tarefa: 'Licença de divertimento público', antecedencia_valor: 15, antecedencia_tipo: 'corridos', tipos_evento: FESTA, enquadramento_ambiguo: true, quem_perguntar: 'Serviços da câmara', ordem: 30 }),
   r(CAT.cam, { concelho_id: SARDOAL, tarefa: 'Comunicação da venda de bebidas', condicao_inclui: { venda_bebidas: true }, ordem: 40 }),
   r(CAT.cam, { concelho_id: SARDOAL, tarefa: 'Confirmar bombeiros ou GNR', ordem: 50 }),
   r(CAT.cam, { tarefa: 'Confirmar enquadramento', tipos_evento: ['concerto', 'feira', 'atividade_desportiva', 'outro'], fonte: null, enquadramento_ambiguo: true, quem_perguntar: 'Câmara', ordem: 60 }),
