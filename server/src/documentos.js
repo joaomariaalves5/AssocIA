@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Router } from 'express';
 import multer from 'multer';
+import { criarGeminiPorAmbiente, lerDocumento as lerComIA } from '../ia/index.js';
 import { exigirMembro, exigirPerfil } from './permissoes.js';
 import { hojeEmPortugal } from './urgencia.js';
 
@@ -89,6 +90,7 @@ const MSG = {
   descricaoGrande: `A descrição deve ter no máximo ${DESCRICAO_MAXIMA} carateres.`,
   data: 'Indique uma data válida (AAAA-MM-DD).',
   semAlteracoes: 'Indique a descrição ou a data a alterar.',
+  semPermissaoEliminar: 'Não tem permissão para eliminar este documento.',
 };
 
 const ESTADO_POR_CODIGO_LEITURA = {
@@ -100,15 +102,27 @@ const ESTADO_POR_CODIGO_LEITURA = {
 const MSG_SEM_TEXTO =
   'Não foi possível ler o documento: não tem texto selecionável. Os PDF digitalizados (imagens) não são suportados.';
 
-/** Leitor por defeito: carrega server/ia e o cliente Gemini só no primeiro uso. */
+/**
+ * Leitor por defeito, com o cliente Gemini criado só no primeiro uso.
+ * server/ia é importado no arranque, nunca a meio de um pedido: no Windows, a primeira leitura
+ * de um ficheiro vigiado pode reiniciar o servidor de desenvolvimento e cortar o pedido.
+ */
 function leitorPorDefeito() {
-  let modulo;
   let gemini;
   return async (args) => {
-    modulo ??= await import('../ia/index.js');
-    gemini ??= modulo.criarGeminiPorAmbiente();
-    return modulo.lerDocumento({ ...args, gemini: args.gemini ?? gemini });
+    gemini ??= criarGeminiPorAmbiente();
+    return lerComIA({ ...args, gemini: args.gemini ?? gemini });
   };
+}
+
+/**
+ * Regista a causa de uma leitura falhada, sem dados do documento: numa resposta inválida,
+ * a mensagem da causa pode citar o texto devolvido pela IA, por isso não é registada.
+ */
+function registarFalhaLeitura(documentoId, e) {
+  const codigo = e?.codigo ?? e?.code ?? 'sem_codigo';
+  const causa = e?.codigo === 'resposta_invalida' ? '' : (e?.cause?.message ?? e?.message ?? '');
+  console.error(`Leitura do documento ${documentoId} falhou (${codigo}). ${causa}`.trim());
 }
 
 const erro = (res, estado, mensagem, codigo, extra = {}) =>
@@ -148,7 +162,7 @@ const semExtensao = (nome) => nome.replace(/\.[^.]*$/, '');
 
 const CAMPOS = 'id, tipo, titulo, nome_ficheiro, formato, tamanho_bytes, carregado_por, carregado_perfil, carregado_em, estado_leitura, leitura_em';
 
-function documentoPublico(d, nomes = new Map(), totais = new Map()) {
+function documentoPublico(d, nomes = new Map(), totais = new Map(), prazos = new Map()) {
   return {
     id: d.id,
     tipo: d.tipo,
@@ -165,6 +179,7 @@ function documentoPublico(d, nomes = new Map(), totais = new Map()) {
     estado_leitura: d.estado_leitura ?? 'por_ler',
     leitura_em: d.leitura_em ?? null,
     total_propostas: totais.get(d.id) ?? 0,
+    total_prazos: prazos.get(d.id) ?? 0,
   };
 }
 
@@ -253,6 +268,16 @@ export function criarRotasDocumentos(supabase, { lerDocumento, gemini, hoje = ()
     const totais = new Map();
     if (ids.length === 0) return totais;
     const { data, error } = await supabase.from('proposta_prazo').select('documento_id').eq('estado', 'pendente').in('documento_id', ids);
+    if (error) throw error;
+    for (const p of data ?? []) totais.set(p.documento_id, (totais.get(p.documento_id) ?? 0) + 1);
+    return totais;
+  }
+
+  /** Prazos já confirmados a partir de cada documento: saem do calendário se ele for eliminado. */
+  async function contarPrazos(ids) {
+    const totais = new Map();
+    if (ids.length === 0) return totais;
+    const { data, error } = await supabase.from('prazo_documento').select('documento_id').in('documento_id', ids);
     if (error) throw error;
     for (const p of data ?? []) totais.set(p.documento_id, (totais.get(p.documento_id) ?? 0) + 1);
     return totais;
@@ -359,7 +384,7 @@ export function criarRotasDocumentos(supabase, { lerDocumento, gemini, hoje = ()
       if (eIns || !data) throw eIns ?? new Error('inserção sem resultado');
 
       const nomes = await lerNomes([data.carregado_por]);
-      return res.status(201).json({ documento: documentoPublico(data, nomes) });
+      return res.status(201).json({ documento: { ...documentoPublico(data, nomes), pode_eliminar: true } });
     } catch (e) {
       if (enviado && caminho) {
         // Sem ficheiros órfãos: se a base de dados falhou, apaga o objeto.
@@ -384,8 +409,12 @@ export function criarRotasDocumentos(supabase, { lerDocumento, gemini, hoje = ()
       const linhas = data ?? [];
       const nomes = await lerNomes(linhas.map((d) => d.carregado_por));
       const totais = await contarPropostas(linhas.map((d) => d.id));
+      const prazos = await contarPrazos(linhas.map((d) => d.id));
       return res.json({
-        documentos: linhas.map((d) => documentoPublico(d, nomes, totais)),
+        documentos: linhas.map((d) => ({
+          ...documentoPublico(d, nomes, totais, prazos),
+          pode_eliminar: perfilParaTipo(req.membro.perfis, d.tipo) !== null,
+        })),
         tipos: tiposPermitidos(req.membro.perfis),
         limites: {
           tamanho_maximo_bytes: TAMANHO_MAXIMO,
@@ -393,6 +422,39 @@ export function criarRotasDocumentos(supabase, { lerDocumento, gemini, hoje = ()
           titulo_maximo: TITULO_MAXIMO,
         },
       });
+    } catch (e) {
+      return next(e);
+    }
+  });
+
+  // Elimina quem pode carregar esse tipo. A base de dados apaga em cascata as propostas,
+  // os prazos confirmados a partir do documento e o registo dos alertas desses prazos.
+  router.delete('/:id', membro, acesso, async (req, res, next) => {
+    try {
+      if (!UUID.test(req.params.id)) return erro(res, 404, MSG.inexistente, 'documento_nao_encontrado');
+      const id = req.params.id.toLowerCase();
+      const { data: doc, error } = await supabase
+        .from('documento')
+        .select('id, tipo, caminho')
+        .eq('id', id)
+        .eq('associacao_id', req.membro.associacaoId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!doc) return erro(res, 404, MSG.inexistente, 'documento_nao_encontrado');
+      if (!perfilParaTipo(req.membro.perfis, doc.tipo)) {
+        return erro(res, 403, MSG.semPermissaoEliminar, 'sem_permissao');
+      }
+      // Primeiro o ficheiro: se algo falhar, a linha continua lá e pode tentar-se de novo,
+      // sem ficar um ficheiro órfão no Storage.
+      const { error: eFicheiro } = await supabase.storage.from(BUCKET).remove([doc.caminho]);
+      if (eFicheiro) throw eFicheiro;
+      const { error: eApagar } = await supabase
+        .from('documento')
+        .delete()
+        .eq('id', id)
+        .eq('associacao_id', req.membro.associacaoId);
+      if (eApagar) throw eApagar;
+      return res.json({ estado: 'ok', documento_id: id });
     } catch (e) {
       return next(e);
     }
@@ -431,6 +493,7 @@ export function criarRotasDocumentos(supabase, { lerDocumento, gemini, hoje = ()
         propostas: (data ?? []).map(propostaPublica),
       });
     } catch (e) {
+      registarFalhaLeitura(doc.id, e);
       try {
         await supabase
           .from('documento')

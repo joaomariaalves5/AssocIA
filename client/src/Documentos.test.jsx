@@ -535,3 +535,51 @@ describe('B5 decidir propostas', () => {
     expect(await screen.findByText(/rejeitada/)).toBeInTheDocument();
   });
 });
+
+describe('B5 eliminar documentos', () => {
+  const ELIMINAVEL = { ...DOC, pode_eliminar: true, total_prazos: 2 };
+  const abrirConfirmacao = async () =>
+    userEvent.click(await screen.findByRole('button', { name: 'Eliminar Ata de outubro' }));
+
+  it('não mostra o botão quando a API diz que não pode eliminar', async () => {
+    simular({ 'GET /api/documentos': lista([{ ...DOC, pode_eliminar: false }]) });
+    await abrir();
+    await screen.findByText('Ata de outubro');
+    expect(screen.queryByRole('button', { name: /Eliminar/ })).not.toBeInTheDocument();
+  });
+
+  it('pede confirmação, avisa dos prazos e cancelar não apaga nada', async () => {
+    const mock = simular({ 'GET /api/documentos': lista([ELIMINAVEL]) });
+    await abrir();
+    await abrirConfirmacao();
+    expect(screen.getByText(/^2 prazos confirmados/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('button', { name: 'Eliminar definitivamente' })).not.toBeInTheDocument();
+    expect(mock.mock.calls.some(([, o]) => o?.method === 'DELETE')).toBe(false);
+  });
+
+  it('elimina depois de confirmar e retira o documento da lista', async () => {
+    simular({
+      'GET /api/documentos': lista([ELIMINAVEL]),
+      'DELETE /api/documentos/d1': () => resp({ estado: 'ok', documento_id: 'd1' }),
+    });
+    await abrir();
+    await abrirConfirmacao();
+    await userEvent.click(screen.getByRole('button', { name: 'Eliminar definitivamente' }));
+    expect(await screen.findByText('Documento "Ata de outubro" eliminado.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Ata de outubro' })).not.toBeInTheDocument();
+    expect(screen.getByText('Ainda não há documentos.')).toBeInTheDocument();
+  });
+
+  it('se falhar, o documento fica e mostra a mensagem do servidor', async () => {
+    simular({
+      'GET /api/documentos': lista([ELIMINAVEL]),
+      'DELETE /api/documentos/d1': () => erro(403, 'sem_permissao', 'Não tem permissão para eliminar este documento.'),
+    });
+    await abrir();
+    await abrirConfirmacao();
+    await userEvent.click(screen.getByRole('button', { name: 'Eliminar definitivamente' }));
+    expect(await screen.findByText('Não tem permissão para eliminar este documento.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ata de outubro' })).toBeInTheDocument();
+  });
+});

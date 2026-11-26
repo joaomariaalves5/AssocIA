@@ -202,3 +202,27 @@ describe('confirmar_proposta', () => {
     }
   });
 });
+
+describe('eliminar um documento', () => {
+  // Tem de ficar no fim do ficheiro: apaga os dados que os testes anteriores usam.
+  it('o servidor apaga o documento e, em cascata, as propostas e os prazos confirmados', async () => {
+    const total = async (tabela) =>
+      Number((await cliente.query(`select count(*) from public.${tabela} where documento_id = $1`, [DOC_ESTIMULO])).rows[0].count);
+    expect(await total('prazo_documento')).toBeGreaterThan(0);
+
+    await cliente.query('begin');
+    try {
+      await cliente.query('set local role service_role');
+      await cliente.query('delete from public.documento where id = $1', [DOC_ESTIMULO]);
+      await cliente.query('commit');
+    } catch (e) {
+      await cliente.query('rollback');
+      throw e;
+    }
+
+    expect(await total('prazo_documento')).toBe(0);
+    expect(await total('proposta_prazo')).toBe(0);
+    const outra = await cliente.query('select count(*) from public.prazo_documento where documento_id = $1', [DOC_OUTRA]);
+    expect(Number(outra.rows[0].count)).toBe(1);
+  });
+});

@@ -23,6 +23,7 @@ Regras gerais:
 | Carregar plano de atividades e relatório de contas | ✅ | ✅ | — |
 | Confirmar ou rejeitar propostas da IA | ✅ | ✅ só as dos documentos que carregou | — |
 | Consultar documentos | ✅ | ✅ | 👁 só os ligados a eventos |
+| Eliminar documentos (com as propostas e os prazos confirmados a partir deles) | ✅ os tipos que pode carregar | ✅ os tipos que pode carregar | — |
 | Fichas de sócios (criar, editar) | ✅ | — | — |
 | Consultar sócios (fichas, quotas, lista) | ✅ | ✅ | 👁 leitura ³ |
 | Lista de sócios com direito a voto | ✅ | ✅ | 👁 |
