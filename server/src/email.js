@@ -133,6 +133,44 @@ export function montarEmailAlertaDocumento({ nome, associacao, descricao, data, 
   return { assunto, texto, html };
 }
 
+const AREA_PRAZO_MANUAL = {
+  ag: { rotulo: 'Assembleia Geral', perfil: 'Mesa da AG' },
+  legal: { rotulo: 'Prazo legal', perfil: 'Direção' },
+};
+
+/** Assunto e corpo (texto e HTML) do alerta de um prazo inserido à mão (AS-22), ligado ao calendário. */
+export function montarEmailAlertaPrazoManual({ nome, associacao, descricao, data, dias, area, link }) {
+  const quando = dias === 1 ? 'Falta 1 dia' : `Faltam ${dias} dias`;
+  const dataPrazo = formatarData(data);
+  const { rotulo, perfil } = AREA_PRAZO_MANUAL[area];
+  const assunto = `${quando}: ${descricao}`;
+  const saudacao = nome ? `Olá ${String(nome).split(' ')[0]},` : 'Olá,';
+  const frase = `"${descricao}" tem prazo a ${dataPrazo} (${quando.toLowerCase()}).`;
+  const rodape = `Recebe este email porque tem o perfil ${perfil} na associação ${associacao}.`;
+  const texto = [
+    saudacao,
+    '',
+    frase,
+    '',
+    `O quê: ${descricao}`,
+    `Prazo: ${dataPrazo}`,
+    `Área: ${rotulo}`,
+    '',
+    `Abrir o calendário: ${link}`,
+    '',
+    rodape,
+  ].join('\n');
+  const html =
+    `<p>${escapar(saudacao)}</p>` +
+    `<p>${escapar(frase)}</p>` +
+    `<ul><li><strong>O quê:</strong> ${escapar(descricao)}</li>` +
+    `<li><strong>Prazo:</strong> ${escapar(dataPrazo)}</li>` +
+    `<li><strong>Área:</strong> ${escapar(rotulo)}</li></ul>` +
+    `<p><a href="${escapar(link)}">Abrir calendário</a></p>` +
+    `<p>${escapar(rodape)}</p>`;
+  return { assunto, texto, html };
+}
+
 const euros = (v) => `${Number(v).toFixed(2).replace('.', ',')} €`;
 
 /** Assunto e corpo (texto e HTML) do lembrete de quota em atraso enviado ao sócio. Sem ligações de pagamento. */

@@ -56,6 +56,8 @@ beforeEach(() => {
     lembrete_quota: [],
     alerta_enviado: [],
     alerta_prazo_documento_enviado: [],
+    prazo_manual: [],
+    alerta_prazo_manual_enviado: [],
   };
   consultadas = [];
   enviarEmail = vi.fn(async () => {});

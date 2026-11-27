@@ -42,6 +42,8 @@ function reiniciar() {
     prazo_documento: [],
     documento: [],
     alerta_prazo_documento_enviado: [],
+    prazo_manual: [],
+    alerta_prazo_manual_enviado: [],
   };
   enviados = [];
   falhaPara = null;
@@ -82,11 +84,11 @@ function simulado() {
       const filtros = [];
       let modo = 'select';
       let novo;
+      let conflito;
       const executar = () => {
         if (modo === 'upsert') {
-          const item = tabela === 'alerta_enviado' ? 'tarefa_id' : 'prazo_documento_id';
-          const igual = (x) =>
-            x[item] === novo[item] && x.utilizador_id === novo.utilizador_id && x.antecedencia_dias === novo.antecedencia_dias;
+          // Como na base de dados: há conflito quando coincidem as colunas do onConflict.
+          const igual = (x) => conflito.every((c) => x[c] === novo[c]);
           if (tabelas[tabela].some(igual)) return { data: [], error: null };
           tabelas[tabela].push({ id: crypto.randomUUID(), ...novo });
           return { data: [{ id: 'novo' }], error: null };
@@ -101,7 +103,7 @@ function simulado() {
       };
       const q = {
         select: () => q,
-        upsert: (v) => ((modo = 'upsert'), (novo = v), q),
+        upsert: (v, op) => ((modo = 'upsert'), (novo = v), (conflito = op.onConflict.split(',')), q),
         delete: () => ((modo = 'delete'), q),
         eq: (c, v) => (filtros.push((l) => l[c] === v), q),
         in: (c, vs) => (filtros.push((l) => vs.includes(l[c])), q),

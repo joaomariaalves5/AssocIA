@@ -1,9 +1,9 @@
 import { Router } from 'express';
 import { exigirMembro } from './permissoes.js';
 import { hojeEmPortugal, urgencia } from './urgencia.js';
+import { ROTULO_PERFIL_PRAZO as ROTULO_PERFIL, podeGerirPrazo } from './prazos.js';
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
-const ROTULO_PERFIL = { direcao: 'Direção', mesa_ag: 'Mesa da AG' };
 
 function dataValida(valor) {
   if (!DATA.test(valor)) return false;
@@ -11,8 +11,9 @@ function dataValida(valor) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === valor;
 }
 
-// B4: prazos de documentos (Direção, Mesa da AG) e de tarefas de eventos (Direção, Colaborador).
-// Em modo de entrega, os prazos de documentos não são consultados nem devolvidos.
+// B4: prazos de documentos (Direção, Mesa da AG), de tarefas de eventos (Direção, Colaborador)
+// e prazos inseridos à mão (Direção: todos; Mesa da AG: só os da área AG; Colaborador: nenhum).
+// Em modo de entrega, os prazos de documentos não são consultados nem devolvidos; os à mão continuam.
 export function criarRotasCalendario(supabase, { hoje = () => hojeEmPortugal(), modoEntrega = false } = {}) {
   const router = Router();
   const membro = exigirMembro(supabase);
@@ -42,7 +43,17 @@ export function criarRotasCalendario(supabase, { hoje = () => hojeEmPortugal(), 
       const dia = hoje();
       const verDocumentos = !modoEntrega && (perfis.includes('direcao') || perfis.includes('mesa_ag'));
       const verEventos = perfis.includes('direcao') || perfis.includes('colaborador');
+      const verManuais = perfis.includes('direcao') || perfis.includes('mesa_ag');
       const itens = [];
+
+      /** Nomes (utilizador.nome) por id. */
+      const lerNomes = async (ids) => {
+        const unicos = [...new Set(ids.filter(Boolean))];
+        if (!unicos.length) return new Map();
+        const { data, error } = await supabase.from('utilizador').select('id, nome').in('id', unicos);
+        if (error) throw error;
+        return new Map((data ?? []).map((u) => [u.id, u.nome]));
+      };
 
       if (verDocumentos) {
         const { data: prazos, error } = await supabase
@@ -52,9 +63,7 @@ export function criarRotasCalendario(supabase, { hoje = () => hojeEmPortugal(), 
         if (error) throw error;
         const lista = prazos ?? [];
         const idsDocs = [...new Set(lista.map((p) => p.documento_id))];
-        const idsPessoas = [...new Set(lista.map((p) => p.confirmado_por).filter(Boolean))];
         const titulos = new Map();
-        const nomes = new Map();
         if (idsDocs.length) {
           const { data, error: e } = await supabase
             .from('documento')
@@ -64,11 +73,7 @@ export function criarRotasCalendario(supabase, { hoje = () => hojeEmPortugal(), 
           if (e) throw e;
           for (const d of data ?? []) titulos.set(d.id, d.titulo);
         }
-        if (idsPessoas.length) {
-          const { data, error: e } = await supabase.from('utilizador').select('id, nome').in('id', idsPessoas);
-          if (e) throw e;
-          for (const u of data ?? []) nomes.set(u.id, u.nome);
-        }
+        const nomes = await lerNomes(lista.map((p) => p.confirmado_por));
         for (const p of lista) {
           itens.push({
             tipo: 'documento',
@@ -109,6 +114,31 @@ export function criarRotasCalendario(supabase, { hoje = () => hojeEmPortugal(), 
             urgencia: urgencia(t, dia),
             evento_id: ev.id,
             evento_nome: ev.nome,
+          });
+        }
+      }
+
+      if (verManuais) {
+        let consulta = supabase
+          .from('prazo_manual')
+          .select('id, descricao, data, area, criado_por, criado_perfil')
+          .eq('associacao_id', assocId);
+        if (!perfis.includes('direcao')) consulta = consulta.eq('area', 'ag');
+        const { data: manuais, error } = await consulta;
+        if (error) throw error;
+        const nomes = await lerNomes((manuais ?? []).map((p) => p.criado_por));
+        for (const p of manuais ?? []) {
+          itens.push({
+            tipo: 'manual',
+            id: p.id,
+            titulo: p.descricao,
+            data: p.data,
+            urgencia: urgencia({ prazo: p.data }, dia),
+            area: p.area,
+            criado_por_nome: nomes.get(p.criado_por) ?? null,
+            criado_perfil: p.criado_perfil,
+            criado_perfil_rotulo: ROTULO_PERFIL[p.criado_perfil] ?? null,
+            pode_editar: podeGerirPrazo(perfis, p.area),
           });
         }
       }
