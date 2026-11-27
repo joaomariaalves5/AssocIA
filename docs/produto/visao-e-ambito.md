@@ -24,6 +24,8 @@
 
 **Decidido (29 out 2026, no `/planear-sprint 1`):** até 11 dez entram a base (registo com mês grátis, os 3 perfis com permissões), as 3 funcionalidades principais (calendário com IA, checklist de licenças, sócios e quotas) e os alertas por email. Ficam para fev–mai 2027: pagamento Stripe em modo de teste, convocatórias, RCBE/IPDJ e mandato, página da câmara, área de administração e versão para telemóvel. Não mexer no âmbito sem perguntar.
 
+**Alterado (27 nov 2026): apresentação de 10 dez.** A apresentação mostra só as funcionalidades prometidas no cronograma: contas e convites, painel de próximos prazos, sócios, quotas, votantes e convocatórias (só pré-visualização, sem envio por email), calendário com prazos inseridos à mão e alertas, e checklist de licenças por evento. Entram assim as convocatórias (antes em fev–mai 2027) e os prazos inseridos à mão. O resto do que já existe (documentos e leitura com IA, lembrete de quota) aparece com a etiqueta "breve" e não abre, por um modo de entrega ligado por configuração, sem ser apagado. O envio das convocatórias por email continua em fev–mai 2027. Detalhe em `docs/sprints/sprint-4.md`.
+
 ## Modelo de produto
 Este modelo prevalece sobre os mockups. Os mockups originais mostravam um plano único de 300 €/ano e uma equipa com áreas da direção. O João decidiu manter este modelo e os mockups foram refeitos para o seguir (ver `ecras.md` e `docs/entregas/verificacao-mockups.md`).
 
@@ -31,10 +33,11 @@ Este modelo prevalece sobre os mockups. Os mockups originais mostravam um plano 
 | Data | Marco |
 |---|---|
 | 8 nov 2026 | Entrega 1 (20%): secções 1 e 2 e cronograma |
+| 10 dez 2026 | Apresentação do MVP (modo de entrega) |
 | 11 dez 2026 | MVP demonstrável |
 | 14 dez 2026 | Entrega 2 (40%): secções 3 e 4, vídeo pitch, website |
 | jan 2027 | Apresentação final (30%), 1.ª fase de exames. Data a confirmar (18 jan nos cronogramas) |
-| fev–mai 2027 | Stripe, convocatórias, burocracias, câmara, administração, telemóvel e testes finais |
+| fev–mai 2027 | Stripe, envio das convocatórias por email, burocracias, câmara, administração, telemóvel e testes finais |
 | 31 mai 2027 | MVP 1.0 completo |
 
 ## Histórico de decisões
@@ -44,3 +47,4 @@ Este modelo prevalece sobre os mockups. Os mockups originais mostravam um plano 
 - 2026-10-30: o registo da associação tem 3 passos (associação, plano, equipa) até haver pagamento com Stripe (fev–mai 2027). O passo equipa só permite "convidar mais tarde"; os convites por email estão em Utilizadores e perfis (B14, AS-6). Uma associação por utilizador no MVP.
 - 2026-10-29: âmbito até 11 dez fechado no planeamento do sprint 1 (ver "MVP demonstrável"). Sprints de 2 semanas. Detalhe em `docs/sprints/sprint-1.md`.
 - 2026-11-26: as regras do concelho passam a ser os modelos dos pedidos da câmara. A câmara carrega-os em branco, a IA propõe a ficha de cada um (antecedência, documentos a juntar, quando se aplica) e a câmara confirma; todas as associações do concelho os veem. Quando um modelo da câmara contradiz outra fonte, vale o modelo: no Sardoal, ruído e recinto com 15 dias corridos (não úteis) e Audiogest em vez de PassMúsica, e os anexos têm o prazo do requerimento. Motivo: os modelos são o que a associação precisa de facto, são mais fáceis de manter pela câmara e reduzem o risco de interpretarmos mal a lei. Implementação em fev–mai 2027, com a página da câmara. Pré-preenchimento dos modelos e modelos internos da associação ficam para fases seguintes.
+- 2026-11-27: a apresentação de 10 dez mostra só as funcionalidades do cronograma entregue. Entram as convocatórias (só pré-visualização) e os prazos inseridos à mão; documentos com IA e lembrete de quota aparecem como "breve" por um modo de entrega, sem apagar código. Motivo: mostrar exatamente o prometido e reduzir o que pode falhar ao vivo (a Gemini já respondeu 503). Ver "MVP demonstrável" e `docs/sprints/sprint-4.md`.

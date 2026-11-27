@@ -17,6 +17,7 @@ export function criarApp({
   hoje,
   lerDocumento,
   gemini,
+  modoEntrega = false,
 } = {}) {
   const app = express();
   app.use(express.json());
@@ -67,14 +68,17 @@ export function criarApp({
   });
 
   app.use('/api', criarRotasAssociacoes(supabase));
-  app.use('/api', criarRotasPainel(supabase, hoje ? { hoje } : undefined));
-  app.use('/api', criarRotasCalendario(supabase, hoje ? { hoje } : undefined));
+  app.use('/api', criarRotasPainel(supabase, { modoEntrega, ...(hoje ? { hoje } : {}) }));
+  app.use('/api', criarRotasCalendario(supabase, { modoEntrega, ...(hoje ? { hoje } : {}) }));
   app.use('/api', criarRotasConvites(supabase, { enviarEmail, urlCliente }));
 
   app.use('/api/eventos', criarRotasEventos(supabase));
   app.use('/api/socios', criarRotasSocios(supabase));
-  app.use('/api/quotas', criarRotasQuotas(supabase, { enviarEmail, ...(hoje ? { hoje } : {}) }));
-  app.use('/api/documentos', criarRotasDocumentos(supabase, { lerDocumento, gemini, ...(hoje ? { hoje } : {}) }));
+  app.use('/api/quotas', criarRotasQuotas(supabase, { enviarEmail, modoEntrega, ...(hoje ? { hoje } : {}) }));
+  // Em modo de entrega, Documentos não existe: o pedido cai no 404 genérico (já depois da sessão).
+  if (!modoEntrega) {
+    app.use('/api/documentos', criarRotasDocumentos(supabase, { lerDocumento, gemini, ...(hoje ? { hoje } : {}) }));
+  }
 
   app.use((_req, res) => {
     res.status(404).json({ estado: 'erro', mensagem: 'Recurso não encontrado.' });

@@ -60,8 +60,9 @@ const destinatarios = (membros, associacaoId, perfis) =>
  * - prazos da checklist de eventos (tarefa_checklist) para a Direção e os Colaboradores;
  * - prazos confirmados dos documentos (prazo_documento, incluindo os da AG) para a Mesa da AG.
  * Cada associação só alerta os seus membros. O resumo soma os dois tipos.
+ * Em modo de entrega, os prazos dos documentos não são lidos, enviados nem reservados.
  */
-export async function correrAlertas({ supabase, enviarEmail, urlCliente, hoje = hojeLisboa() }) {
+export async function correrAlertas({ supabase, enviarEmail, urlCliente, hoje = hojeLisboa(), modoEntrega = false }) {
   const resumo = { enviados: 0, ignorados: 0, falhas: 0, reservasPorLimpar: 0 };
   const base = String(urlCliente ?? '').replace(/\/+$/, '');
   const alvo = new Map(ANTECEDENCIAS.map((n) => [paraIso(paraUtc(hoje) + n * DIA_MS), n]));
@@ -73,7 +74,9 @@ export async function correrAlertas({ supabase, enviarEmail, urlCliente, hoje = 
       .select('id, associacao_id, evento_id, entidade, tarefa, prazo, fonte, data_verificacao, a_verificar, estado_enquadramento, quem_perguntar, evento(nome, inicio)')
       .eq('tratada', false)
       .in('prazo', datas),
-    supabase.from('prazo_documento').select('id, associacao_id, descricao, data, documento(tipo, titulo)').in('data', datas),
+    modoEntrega
+      ? { data: [], error: null }
+      : supabase.from('prazo_documento').select('id, associacao_id, descricao, data, documento(tipo, titulo)').in('data', datas),
   ]);
   if (tarefas.error || prazosDoc.error) throw new Error('alertas_leitura_falhou');
   if (!tarefas.data?.length && !prazosDoc.data?.length) return resumo;

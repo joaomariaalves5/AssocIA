@@ -7,7 +7,7 @@
 ## As 3 funcionalidades principais
 
 ### 1. Calendário de obrigações com IA
-A IA lê o plano de atividades e as atas e propõe prazos e eventos, com o trecho do documento de onde tirou cada proposta. Um utilizador com permissão confirma, edita ou rejeita. Só depois entra no calendário. Datas inferidas (por exemplo "até ao final de janeiro") aparecem com o aviso "verifique".
+A IA lê o plano de atividades e as atas e propõe prazos e eventos, com o trecho do documento de onde tirou cada proposta. Um utilizador com permissão confirma, edita ou rejeita. Só depois entra no calendário. Datas inferidas (por exemplo "até ao final de janeiro") aparecem com o aviso "verifique". Também se podem inserir prazos à mão no calendário, com quem os criou; geram alertas como os outros.
 
 ### 2. Checklist de licenças por evento
 - **Entradas:** tipo de evento, local, datas, horário, lotação e o que inclui (música ao vivo, DJ, venda de bebidas ou comida, palco, via pública).

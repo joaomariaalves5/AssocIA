@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch, ErroApi, NaoAutorizado } from '../api.js';
 import { usePainel } from '../auth/PainelContext.jsx';
+import Breve from '../componentes/Breve.jsx';
 import { BotaoPrimario, Campo, CLASSE_LIGACAO, ErroGeral, Nota } from '../componentes/formulario.jsx';
 import { formatarData } from '../registo/datas.js';
 import { formatarPreco } from '../registo/planos.js';
@@ -124,7 +125,7 @@ function FormularioMandato({ dados, onGuardado }) {
 const MSG_SEM_PERMISSAO_LEMBRETE = 'Não tem permissão para enviar lembretes.';
 
 // Lembrete por email: só com confirmação, um sócio de cada vez.
-function Lembrete({ socio, onEnviar }) {
+function Lembrete({ socio, emBreve, onEnviar }) {
   const [aConfirmar, setAConfirmar] = useState(false);
   const [aEnviar, setAEnviar] = useState(false);
   const [erro, setErro] = useState('');
@@ -142,6 +143,24 @@ function Lembrete({ socio, onEnviar }) {
     setAConfirmar(false);
     if (r.ok) setFeito(`Lembrete enviado a ${socio.nome}.`);
     else setErro(r.mensagem);
+  }
+
+  if (emBreve) {
+    return (
+      <div className="flex flex-wrap items-center gap-2 border-t border-black/10 pt-3">
+        <button
+          type="button"
+          disabled
+          aria-label={`Enviar lembrete a ${socio.nome} (em breve)`}
+          className="h-11 cursor-not-allowed rounded-full border border-texto px-6 text-sm font-semibold opacity-50"
+        >
+          Enviar lembrete
+        </button>
+        <span aria-hidden="true">
+          <Breve />
+        </span>
+      </div>
+    );
   }
 
   return (
@@ -210,7 +229,7 @@ function Lembrete({ socio, onEnviar }) {
   );
 }
 
-function LinhaAtraso({ socio, editar, bloqueado, hoje, onRegistar, onEnviarLembrete }) {
+function LinhaAtraso({ socio, editar, bloqueado, hoje, lembreteEmBreve, onRegistar, onEnviarLembrete }) {
   const [data, setData] = useState(hoje);
   const [erro, setErro] = useState('');
   const [aGuardar, setAGuardar] = useState(false);
@@ -272,7 +291,7 @@ function LinhaAtraso({ socio, editar, bloqueado, hoje, onRegistar, onEnviarLembr
         </div>
       )}
       </div>
-      {editar && <Lembrete socio={socio} onEnviar={onEnviarLembrete} />}
+      {editar && <Lembrete socio={socio} emBreve={lembreteEmBreve} onEnviar={onEnviarLembrete} />}
     </li>
   );
 }
@@ -454,6 +473,7 @@ export default function Quotas() {
                       bloqueado={bloqueado}
                       hoje={hoje}
                       onRegistar={registar}
+                      lembreteEmBreve={Boolean(d.lembrete_em_breve)}
                       onEnviarLembrete={enviarLembrete}
                     />
                   ))}

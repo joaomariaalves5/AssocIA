@@ -5,16 +5,9 @@ import { useAuth } from '../auth/AuthContext.jsx';
 import { PainelProvider, usePainel } from '../auth/PainelContext.jsx';
 import { Icone } from '../navegacao/icones.jsx';
 import { rotaDoItem } from '../navegacao/perfis.js';
+import Breve from './Breve.jsx';
 
 const FOCO = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde';
-
-function Breve() {
-  return (
-    <span className="rounded-full bg-verde-claro px-1.5 py-0.5 text-[10px] font-semibold leading-none text-verde">
-      breve
-    </span>
-  );
-}
 
 function ItemMenu({ item, comRotulo, aoEscolher }) {
   const base = `relative flex items-center gap-3 rounded-2xl ${comRotulo ? 'h-12 px-3' : 'h-11 w-11 justify-center'}`;

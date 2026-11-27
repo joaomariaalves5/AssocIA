@@ -58,6 +58,7 @@ Regras dos menus (AS-5):
 - "Só leitura" quer dizer que o item abre, mas sem ações de edição.
 - "Em breve" quer dizer que o item aparece com a etiqueta "breve" e não abre.
 - O Colaborador vê "Sócios (só leitura)" enquanto a opção "Colaboradores podem ver os sócios" estiver ligada (é o valor por omissão; a opção ainda não existe na aplicação).
+- Em modo de entrega (apresentação de 10 dez, ver `visao-e-ambito.md`), o servidor marca como "em breve" Documentos, Tesouraria, Burocracias, Assistente e Definições, e as rotas desses ecrãs não respondem.
 - Há um painel por perfil (B1, B2, B3). Quem tem vários perfis vê o painel do perfil mais alto (Direção, depois Mesa da AG, depois Colaborador).
 
 Permissões de cada ecrã: `perfis-permissoes.md`. Fluxos entre ecrãs: `fluxos.md`.
@@ -91,7 +92,7 @@ O código-fonte dos mockups (HTML e um script que os exporta para PNG) está em 
 | B9 Sócios | B9-socios.png | Sem sócios menores |
 | B10 Ficha de sócio | B10-ficha-socio.png | Sem sócios menores |
 | B11 Quotas | B11-quotas.png |  |
-| B12 AG e convocatórias | B12-ag-convocatorias.png |  |
+| B12 AG e convocatórias | B12-ag-convocatorias.png | Até fev–mai 2027 sem "Enviar por email": só rascunho e pré-visualização |
 | B13 Burocracias | B13-burocracias.png |  |
 | B14 Utilizadores e perfis | B14-utilizadores-perfis.png |  |
 | B15 Notificações | B15-notificacoes.png |  |

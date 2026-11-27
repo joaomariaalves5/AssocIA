@@ -1,13 +1,13 @@
 # Estado do desenvolvimento
 
-Atualizado: 2026-11-26
+Atualizado: 2026-11-27
 
 ## Sprint atual
-Sprint 3 (12 a 25 nov 2026): documentos com IA, calendário, sócios e quotas. Detalhe em `docs/sprints/sprint-3.md`.
-Sprints 1 (base da plataforma, `docs/sprints/sprint-1.md`) e 2 (eventos, checklist e alertas, `docs/sprints/sprint-2.md`) concluídos.
-Próximo passo: reserva de 26 nov a 11 dez para acabamentos e ensaio da demonstração. Verificar e carregar os dados de exemplo no Supabase remoto antes do dia.
+Sprint 4 (27 nov a 10 dez 2026): entrega de 10 dez, só com as funcionalidades do cronograma e o resto escondido por um modo de entrega. Detalhe em `docs/sprints/sprint-4.md`.
+Sprints 1, 2 e 3 concluídos (`sprint-1.md`, `sprint-2.md`, `sprint-3.md`).
+Próximo passo: `/desenvolver AS-22`. Por fazer pelo João: segredos da tarefa de alertas no GitHub (as execuções de 23 a 27 nov falharam por falta de `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `URL_CLIENTE`); pôr `MODO_ENTREGA=true` no `.env` e criar a variável de repositório `MODO_ENTREGA=true` no GitHub. A verificação da AS-21 no browser não foi feita (fica para o ensaio, AS-27).
 
-Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcionalidades principais e os alertas. Stripe, convocatórias, burocracias, câmara, administração e telemóvel ficam para fev–mai 2027. De 26 nov a 11 dez fica uma reserva para acabamentos e para ensaiar a demonstração. A quota cobra-se por mandato (ver `sprint-3.md`).
+Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcionalidades principais e os alertas. Stripe, convocatórias, burocracias, câmara, administração e telemóvel ficam para fev–mai 2027. De 26 nov a 11 dez fica uma reserva para acabamentos e para ensaiar a demonstração. A quota cobra-se por mandato (ver `sprint-3.md`). Alterado a 27 nov: as convocatórias (só pré-visualização) e os prazos inseridos à mão entram na apresentação de 10 dez (ver `sprint-4.md`).
 
 ## Histórias
 | ID | História | Sprint | Estado |
@@ -32,6 +32,13 @@ Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcional
 | AS-18 | Sócios: lista e ficha (B9, B10) | 3 | Feito |
 | AS-19 | Registar quotas por mandato (B11) | 3 | Feito |
 | AS-20 | Lembrete de quota em atraso (opcional) | 3 | Feito (2026-11-12) |
+| AS-21 | Modo de entrega | 4 | Feito (2026-11-27) |
+| AS-22 | Prazos inseridos à mão (servidor) | 4 | Por fazer |
+| AS-23 | Calendário: criar, editar e apagar prazos (B4) | 4 | Por fazer |
+| AS-24 | Painel de próximos prazos (B1, B2, B3) | 4 | Por fazer |
+| AS-25 | Convocatórias da AG (servidor) | 4 | Por fazer |
+| AS-26 | Convocatórias (B12) | 4 | Por fazer |
+| AS-27 | Integração e ensaio | 4 | Por fazer |
 
 AS-13: critério "PDF com texto" parcial; a recusa de PDF digitalizado ficou resolvida na AS-14 (ver abaixo).
 

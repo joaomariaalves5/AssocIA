@@ -37,6 +37,9 @@ const MENUS = {
 
 const PRECEDENCIA = ['direcao', 'mesa_ag', 'colaborador'];
 
+// Itens que ficam "em breve" no modo de entrega (fora do cronograma entregue).
+const FORA_DA_ENTREGA = ['documentos', 'tesouraria', 'burocracias', 'assistente', 'definicoes'];
+
 // Rótulos e títulos dos perfis: definidos só aqui.
 const PERFIS = {
   direcao: { rotulo: 'Direção', painelTitulo: 'Painel da Direção' },
@@ -63,8 +66,11 @@ export function perfilPrincipal(perfis) {
   return PRECEDENCIA.find((p) => (perfis ?? []).includes(p)) ?? null;
 }
 
-/** União dos menus dos perfis, na ordem canónica; o acesso "total" vence "leitura". */
-export function menuDosPerfis(perfis) {
+/**
+ * União dos menus dos perfis, na ordem canónica; o acesso "total" vence "leitura".
+ * Em modo de entrega, os itens fora da entrega ficam "em_breve" (não se acrescentam itens).
+ */
+export function menuDosPerfis(perfis, { modoEntrega = false } = {}) {
   const porChave = new Map();
   for (const perfil of PRECEDENCIA) {
     if (!(perfis ?? []).includes(perfil)) continue;
@@ -82,5 +88,8 @@ export function menuDosPerfis(perfis) {
       }
     }
   }
-  return ORDEM.filter((c) => porChave.has(c)).map((c) => porChave.get(c));
+  return ORDEM.filter((c) => porChave.has(c)).map((c) => {
+    const it = porChave.get(c);
+    return modoEntrega && FORA_DA_ENTREGA.includes(c) ? { ...it, estado: 'em_breve' } : it;
+  });
 }

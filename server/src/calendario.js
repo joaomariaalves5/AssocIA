@@ -12,7 +12,8 @@ function dataValida(valor) {
 }
 
 // B4: prazos de documentos (Direção, Mesa da AG) e de tarefas de eventos (Direção, Colaborador).
-export function criarRotasCalendario(supabase, { hoje = () => hojeEmPortugal() } = {}) {
+// Em modo de entrega, os prazos de documentos não são consultados nem devolvidos.
+export function criarRotasCalendario(supabase, { hoje = () => hojeEmPortugal(), modoEntrega = false } = {}) {
   const router = Router();
   const membro = exigirMembro(supabase);
 
@@ -39,7 +40,7 @@ export function criarRotasCalendario(supabase, { hoje = () => hojeEmPortugal() }
       const assocId = req.membro.associacaoId;
       const perfis = req.membro.perfis;
       const dia = hoje();
-      const verDocumentos = perfis.includes('direcao') || perfis.includes('mesa_ag');
+      const verDocumentos = !modoEntrega && (perfis.includes('direcao') || perfis.includes('mesa_ag'));
       const verEventos = perfis.includes('direcao') || perfis.includes('colaborador');
       const itens = [];
 
