@@ -94,6 +94,7 @@ beforeEach(() => {
     tarefa_checklist: [],
     documento: [],
     prazo_documento: [],
+    prazo_manual: [],
   };
   evA = ev(A, 'Festa');
   docA = doc(A, 'Ata fictícia');

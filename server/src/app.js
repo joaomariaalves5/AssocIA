@@ -6,6 +6,7 @@ import { criarRotasConvites, criarRotasConvitesPublicas } from './convites.js';
 import { criarRotasEventos } from './eventos.js';
 import { criarRotasSocios } from './socios.js';
 import { criarRotasQuotas } from './quotas.js';
+import { criarRotasPrazos } from './prazos.js';
 import { criarRotasDocumentos } from './documentos.js';
 import { criarEnviadorResend } from './email.js';
 import { associacoesDoUtilizador, criarRotasAssociacoes } from './associacoes.js';
@@ -75,6 +76,7 @@ export function criarApp({
   app.use('/api/eventos', criarRotasEventos(supabase));
   app.use('/api/socios', criarRotasSocios(supabase));
   app.use('/api/quotas', criarRotasQuotas(supabase, { enviarEmail, modoEntrega, ...(hoje ? { hoje } : {}) }));
+  app.use('/api/prazos', criarRotasPrazos(supabase));
   // Em modo de entrega, Documentos não existe: o pedido cai no 404 genérico (já depois da sessão).
   if (!modoEntrega) {
     app.use('/api/documentos', criarRotasDocumentos(supabase, { lerDocumento, gemini, ...(hoje ? { hoje } : {}) }));
