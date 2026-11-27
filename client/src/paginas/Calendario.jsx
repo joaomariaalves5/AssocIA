@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { apiFetch, ErroApi, NaoAutorizado } from '../api.js';
 import { SERVICO_INDISPONIVEL } from '../auth/mensagens.js';
 import { usePainel } from '../auth/PainelContext.jsx';
@@ -38,6 +38,17 @@ function construirGrelha(ano, mes) {
 function mesInicial() {
   const agora = new Date();
   return { ano: agora.getFullYear(), mes: agora.getMonth() };
+}
+
+// Lê ?data=AAAA-MM-DD&prazo=ID (ligações do painel). Sem uma data válida, ignora tudo.
+function lerEndereco(parametros) {
+  const data = parametros.get('data') ?? '';
+  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(data);
+  if (!partes) return null;
+  const [ano, mes, dia] = [Number(partes[1]), Number(partes[2]) - 1, Number(partes[3])];
+  const d = new Date(Date.UTC(ano, mes, dia));
+  if (ano < 2000 || ano > 2100 || iso(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) !== data) return null;
+  return { data, ano, mes, prazo: parametros.get('prazo') };
 }
 
 function Legenda() {
@@ -125,9 +136,12 @@ export default function Calendario() {
   const { dados: painel } = usePainel();
   const areas = areasDePrazo(painel?.perfis);
   const podeCriar = podeCriarPrazo(painel?.perfis);
-  const [{ ano, mes }, setMes] = useState(mesInicial);
+  const [parametros, setParametros] = useSearchParams();
+  // Pedido vindo do endereço: lido uma vez, ao abrir o ecrã.
+  const [doEndereco] = useState(() => lerEndereco(parametros));
+  const [{ ano, mes }, setMes] = useState(() => (doEndereco ? { ano: doEndereco.ano, mes: doEndereco.mes } : mesInicial()));
   const [estado, setEstado] = useState({ fase: 'a_carregar', hoje: null, itens: [], erro: '' });
-  const [diaSelecionado, setDiaSelecionado] = useState(null);
+  const [diaSelecionado, setDiaSelecionado] = useState(doEndereco?.data ?? null);
   // Janela aberta: null, { tipo: 'novo' }, { tipo: 'documento', item } ou { tipo: 'manual', item }.
   const [janela, setJanela] = useState(null);
   // Muda depois de cada escrita, para voltar a pedir os prazos mesmo sem mudar de mês.
@@ -136,6 +150,8 @@ export default function Calendario() {
   const botaoNovo = useRef(null);
   // Para onde vai o foco quando a janela fecha e o prazo que a abriu vai ser redesenhado.
   const destinoFoco = useRef(null);
+  // Prazo à mão a abrir quando os dados chegarem; deixa de valer se a pessoa fizer outra coisa antes.
+  const prazoPorAbrir = useRef(doEndereco?.prazo ?? null);
 
   const grelha = useMemo(() => construirGrelha(ano, mes), [ano, mes]);
   const de = grelha[0].data;
@@ -163,15 +179,35 @@ export default function Calendario() {
     };
   }, [carregar, versao]);
 
+  // Com os dados carregados, abre o prazo pedido no endereço (se existir) e limpa o endereço.
+  useEffect(() => {
+    if (estado.fase !== 'ok' || (!parametros.has('data') && !parametros.has('prazo'))) return;
+    const id = prazoPorAbrir.current;
+    prazoPorAbrir.current = null;
+    const item = id ? estado.itens.find((i) => i.tipo === 'manual' && String(i.id) === id) : null;
+    if (item) {
+      destinoFoco.current = botaoNovo.current;
+      setJanela({ tipo: 'manual', item });
+    }
+    const limpos = new URLSearchParams(parametros);
+    limpos.delete('data');
+    limpos.delete('prazo');
+    setParametros(limpos, { replace: true });
+  }, [estado, parametros, setParametros]);
+
+  const escolherDia = (data) => {
+    prazoPorAbrir.current = null;
+    setDiaSelecionado(data);
+  };
   const mudarMes = (delta) => {
-    setDiaSelecionado(null);
+    escolherDia(null);
     setMes(({ ano: a, mes: m }) => {
       const d = new Date(Date.UTC(a, m + delta, 1));
       return { ano: d.getUTCFullYear(), mes: d.getUTCMonth() };
     });
   };
   const irParaHoje = () => {
-    setDiaSelecionado(null);
+    escolherDia(null);
     setMes(estado.hoje ? { ano: Number(estado.hoje.slice(0, 4)), mes: Number(estado.hoje.slice(5, 7)) - 1 } : mesInicial());
   };
 
@@ -189,6 +225,7 @@ export default function Calendario() {
   const itensLista = diaSelecionado ? porDia.get(diaSelecionado) ?? [] : itensDoMes;
 
   const abrirJanela = (nova) => {
+    prazoPorAbrir.current = null;
     destinoFoco.current = null;
     setJanela(nova);
   };
@@ -286,7 +323,7 @@ export default function Calendario() {
                   disabled={itens.length === 0}
                   aria-label={rotulo}
                   aria-pressed={itens.length > 0 ? selecionado : undefined}
-                  onClick={() => setDiaSelecionado(selecionado ? null : celula.data)}
+                  onClick={() => escolherDia(selecionado ? null : celula.data)}
                   className={`flex min-h-14 flex-col items-center gap-1 p-1 text-sm sm:min-h-20 sm:items-start sm:p-2 ${
                     celula.doMes ? 'bg-white' : 'bg-fundo/60 text-cinza'
                   } ${selecionado ? 'ring-2 ring-inset ring-verde' : ''} ${itens.length > 0 ? 'hover:bg-verde-claro' : ''} ${FOCO}`}
@@ -319,7 +356,7 @@ export default function Calendario() {
               {diaSelecionado && (
                 <button
                   type="button"
-                  onClick={() => setDiaSelecionado(null)}
+                  onClick={() => escolherDia(null)}
                   className={`h-11 rounded-full border border-black/15 px-4 text-sm font-semibold ${FOCO}`}
                 >
                   Ver todo o mês

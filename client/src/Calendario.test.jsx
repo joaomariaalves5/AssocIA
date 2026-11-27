@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router-dom';
+import { StrictMode } from 'react';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const estado = vi.hoisted(() => ({ sessao: null, ouvinte: null }));
@@ -65,12 +66,20 @@ function simular(rotas = {}) {
   return mock;
 }
 
-function abrir() {
-  render(
-    <MemoryRouter initialEntries={['/calendario']}>
+function abrir(caminho = '/calendario', { estrito = false } = {}) {
+  const arvore = (
+    <MemoryRouter initialEntries={[caminho]}>
       <App />
-    </MemoryRouter>,
+      <Endereco />
+    </MemoryRouter>
   );
+  render(estrito ? <StrictMode>{arvore}</StrictMode> : arvore);
+}
+
+// Mostra o endereço atual, para confirmar que os parâmetros são limpos.
+function Endereco() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="endereco">{pathname + search}</output>;
 }
 
 beforeEach(() => {
@@ -409,5 +418,109 @@ describe('B4 Prazos inseridos à mão', () => {
     expect(await screen.findByText('Sem prazos neste mês.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(pedidosCalendario(mock)).toHaveLength(2);
+  });
+});
+
+describe('B4 aberto por endereço (ligações do painel)', () => {
+  const DEZEMBRO = { ...MANUAL, data: '2026-12-20', urgencia: 'distante', dias: 38 };
+  const CAMINHO = '/calendario?data=2026-12-20&prazo=m1';
+  const titulo = (name) => screen.getByRole('heading', { level: 2, name });
+  const endereco = () => screen.getByTestId('endereco').textContent;
+
+  it.each([false, true])('abre o mês, o dia e a janela do prazo e limpa o endereço (StrictMode: %s)', async (estrito) => {
+    const mock = simular({ 'GET /api/calendario': calendarios([DEZEMBRO]) });
+    abrir(CAMINHO, { estrito });
+    const dialogo = await screen.findByRole('dialog', { name: 'Convocar a assembleia' });
+    expect(within(dialogo).getByText('20 dez 2026')).toBeInTheDocument();
+    expect(titulo('Dezembro de 2026')).toBeInTheDocument();
+    expect(titulo('Prazos de 20 dez')).toBeInTheDocument();
+    expect(screen.getByRole('gridcell', { name: '20 dez: 1 prazo' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(endereco()).toBe('/calendario'));
+    // Nunca pede o mês atual.
+    expect(new Set(pedidosCalendario(mock))).toEqual(new Set(['/api/calendario?de=2026-11-30&ate=2027-01-03']));
+  });
+
+  it('fechar a janela não a reabre, mesmo depois de voltar a pedir os prazos', async () => {
+    const mock = simular({ 'GET /api/calendario': calendarios([DEZEMBRO]) });
+    abrir(CAMINHO);
+    const dialogo = await screen.findByRole('dialog');
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Fechar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(titulo('Dezembro de 2026')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Novo prazo' })).toHaveFocus();
+    await userEvent.click(screen.getByRole('button', { name: 'Mês seguinte' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mês anterior' }));
+    await waitFor(() => expect(pedidosCalendario(mock)).toHaveLength(3));
+    expect(await screen.findByText('Convocar a assembleia')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(titulo('Dezembro de 2026')).toBeInTheDocument();
+  });
+
+  it('só abre a janela quando os dados chegam', async () => {
+    let responder;
+    simular({
+      'GET /api/calendario': () => new Promise((r) => {
+        responder = r;
+      }),
+    });
+    abrir(CAMINHO);
+    expect(await screen.findByText('A carregar prazos…')).toBeInTheDocument();
+    expect(titulo('Dezembro de 2026')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(endereco()).toBe(CAMINHO);
+    responder(resp({ hoje: '2026-11-12', itens: [DEZEMBRO] }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('se a pessoa mudar de mês com o pedido em curso, não abre a janela nem volta atrás', async () => {
+    const respostas = [];
+    simular({
+      'GET /api/calendario': () => new Promise((r) => {
+        respostas.push(r);
+      }),
+    });
+    abrir(CAMINHO);
+    await screen.findByText('A carregar prazos…');
+    await userEvent.click(screen.getByRole('button', { name: 'Mês seguinte' }));
+    await waitFor(() => expect(respostas).toHaveLength(2));
+    respostas.forEach((r) => r(resp({ hoje: '2026-11-12', itens: [DEZEMBRO] })));
+    await waitFor(() => expect(endereco()).toBe('/calendario'));
+    expect(titulo('Janeiro de 2027')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('depois de um erro, tentar novamente abre o prazo', async () => {
+    let n = 0;
+    simular({
+      'GET /api/calendario': () =>
+        n++ === 0 ? erro(503, 'indisponivel', 'Serviço em baixo.') : resp({ hoje: '2026-11-12', itens: [DEZEMBRO] }),
+    });
+    abrir(CAMINHO);
+    await userEvent.click(await screen.findByRole('button', { name: 'Tentar novamente' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('prazo inexistente mostra só o dia, sem janela', async () => {
+    simular({ 'GET /api/calendario': calendarios([DEZEMBRO]) });
+    abrir('/calendario?data=2026-12-20&prazo=nao-existe');
+    expect(await screen.findByText('Convocar a assembleia')).toBeInTheDocument();
+    expect(titulo('Prazos de 20 dez')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(endereco()).toBe('/calendario'));
+  });
+
+  it.each([
+    'data=ontem&prazo=m1',
+    'data=2026-02-31&prazo=m1',
+    'data=2026-13-01',
+    'prazo=m1',
+  ])('ignora parâmetros inválidos (%s)', async (consulta) => {
+    simular({ 'GET /api/calendario': calendarios([MANUAL]) });
+    abrir(`/calendario?${consulta}`);
+    expect(await screen.findByText('Convocar a assembleia')).toBeInTheDocument();
+    expect(titulo('Novembro de 2026')).toBeInTheDocument();
+    expect(titulo('Prazos do mês')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(endereco()).toBe('/calendario'));
   });
 });

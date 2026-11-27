@@ -3,31 +3,10 @@ import { Link } from 'react-router-dom';
 import { apiFetch, ErroApi, NaoAutorizado } from '../api.js';
 import { SERVICO_INDISPONIVEL } from '../auth/mensagens.js';
 import { textoProgresso } from '../navegacao/eventos.js';
-import { APRESENTACAO_URGENCIA } from '../navegacao/urgencia.js';
 import { formatarData } from '../registo/datas.js';
+import ListaPrazos from './ListaPrazos.jsx';
 
 const FOCO = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde';
-
-// Etiqueta de dias; o nível e os dias vêm do servidor.
-export function etiquetaDias(dias) {
-  const n = Math.abs(dias);
-  const unidade = n === 1 ? 'dia' : 'dias';
-  if (dias < 0) return `Atrasada há ${n} ${unidade}`;
-  if (dias === 0) return 'Hoje';
-  return `${n} ${unidade}`;
-}
-
-function Etiqueta({ item }) {
-  return (
-    <span
-      className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
-        APRESENTACAO_URGENCIA[item.nivel]?.etiqueta ?? 'bg-black/5 text-cinza'
-      }`}
-    >
-      {etiquetaDias(item.dias)}
-    </span>
-  );
-}
 
 function Contador({ titulo, valor, detalhe, destaque }) {
   return (
@@ -65,40 +44,6 @@ function intervalo(e) {
   return e.fim && e.fim !== e.inicio ? `${inicio} – ${formatarData(e.fim)}` : inicio;
 }
 
-function ListaPrazos({ titulo, id, itens, vazio }) {
-  return (
-    <section aria-labelledby={id}>
-      <h2 id={id} className="text-lg font-bold">
-        {titulo}
-      </h2>
-      {itens.length === 0 ? (
-        <p className="mt-2 text-sm text-cinza">{vazio}</p>
-      ) : (
-        <ul className="mt-2 divide-y divide-black/10 rounded-2xl border border-black/10">
-          {itens.map((t) => (
-            <li key={t.id}>
-              <Link
-                to={`/eventos/${t.evento.id}`}
-                className={`flex items-center gap-3 p-3 hover:bg-black/5 ${FOCO}`}
-              >
-                <span className="w-14 shrink-0 text-sm font-bold">{formatarData(t.prazo, { comAno: false })}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block break-words font-semibold">{t.tarefa}</span>
-                  <span className="block break-words text-sm text-cinza">
-                    {t.evento.nome}
-                    {t.entidade ? ` · ${t.entidade}` : ''}
-                  </span>
-                </span>
-                <Etiqueta item={t} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
-
 function CartaoEvento({ evento, principal }) {
   return (
     <div className={`flex flex-col gap-3 rounded-2xl border border-black/10 ${principal ? 'p-5' : 'p-4'}`}>
@@ -121,8 +66,10 @@ function CartaoEvento({ evento, principal }) {
   );
 }
 
-// Blocos de eventos dos painéis da Direção e do Colaborador (GET /api/painel/eventos).
-export default function PainelEventos() {
+// Painéis B1 (Direção), B2 (Mesa da AG) e B3 (Colaborador), com um só pedido (GET /api/painel/resumo).
+// Os blocos de eventos só aparecem à Direção e ao Colaborador; vários perfis somam o que veem.
+export default function PainelResumo({ perfis }) {
+  const verEventos = perfis.includes('direcao') || perfis.includes('colaborador');
   const [estado, setEstado] = useState({ fase: 'a_carregar', dados: null, erro: '' });
   const pedido = useRef(0);
 
@@ -130,7 +77,7 @@ export default function PainelEventos() {
     const numero = (pedido.current += 1);
     setEstado({ fase: 'a_carregar', dados: null, erro: '' });
     try {
-      const resposta = await apiFetch('/api/painel/eventos');
+      const resposta = await apiFetch('/api/painel/resumo');
       const dados = await resposta.json().catch(() => ({}));
       if (numero !== pedido.current) return;
       setEstado({ fase: 'ok', dados, erro: '' });
@@ -151,7 +98,7 @@ export default function PainelEventos() {
   if (estado.fase === 'a_carregar') {
     return (
       <p role="status" className="mt-6 text-sm text-cinza">
-        A carregar eventos…
+        A carregar o painel…
       </p>
     );
   }
@@ -175,6 +122,36 @@ export default function PainelEventos() {
   const { proximos_eventos: eventos = [], tarefas_urgentes: urgentes = [], proximos_prazos: prazos = [], contadores = {} } =
     estado.dados;
 
+  const prazos30 = contadores.prazos_30_dias ?? 0;
+  const menos15 = contadores.prazos_menos_15_dias ?? 0;
+  const atrasadas = contadores.tarefas_atrasadas ?? 0;
+
+  const lista = (
+    <ListaPrazos
+      titulo={verEventos ? 'Próximos prazos' : 'Próximos prazos da AG'}
+      id="titulo-prazos"
+      itens={prazos}
+      vazio="Sem prazos próximos."
+      acao={
+        <Link to="/calendario" className={`inline-flex h-10 items-center text-sm font-semibold text-verde underline ${FOCO}`}>
+          Ver calendário
+        </Link>
+      }
+    />
+  );
+
+  if (!verEventos) {
+    return (
+      <div className="mt-6 flex flex-col gap-6">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Contador titulo="Prazos nos próximos 30 dias" valor={prazos30} />
+          <Contador titulo="Com menos de 15 dias" valor={menos15} destaque={menos15 > 0} />
+        </div>
+        {lista}
+      </div>
+    );
+  }
+
   if (eventos.length === 0 && urgentes.length === 0 && prazos.length === 0) {
     return <p className="mt-6 rounded-2xl bg-fundo p-4 text-sm text-cinza">Sem eventos próximos.</p>;
   }
@@ -188,18 +165,14 @@ export default function PainelEventos() {
           valor={contadores.tarefas_por_tratar ?? 0}
           detalhe={`Em ${contadores.eventos_com_tarefas_por_tratar ?? 0} eventos`}
         />
-        <Contador
-          titulo="Prazos nos próximos 30 dias"
-          valor={contadores.prazos_30_dias ?? 0}
-          detalhe={`${contadores.prazos_menos_15_dias ?? 0} com menos de 15 dias`}
-        />
-        <Contador titulo="Atrasadas" valor={contadores.tarefas_atrasadas ?? 0} destaque={(contadores.tarefas_atrasadas ?? 0) > 0} />
+        <Contador titulo="Prazos nos próximos 30 dias" valor={prazos30} detalhe={`${menos15} com menos de 15 dias`} />
+        <Contador titulo="Atrasadas" valor={atrasadas} destaque={atrasadas > 0} />
       </div>
 
       {urgentes.length > 0 && (
         <ListaPrazos titulo="Tarefas urgentes" id="titulo-urgentes" itens={urgentes} vazio="" />
       )}
-      <ListaPrazos titulo="Próximos prazos" id="titulo-prazos" itens={prazos} vazio="Sem prazos próximos." />
+      {lista}
 
       <section aria-labelledby="titulo-eventos" className="flex flex-col gap-3">
         <h2 id="titulo-eventos" className="text-lg font-bold">
