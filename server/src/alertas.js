@@ -22,7 +22,7 @@ export function hojeLisboa() {
  * Quem não consegue reservar já foi alertado (ou está a ser noutra corrida) e é ignorado.
  * Se o envio falhar, a reserva é apagada para o alerta poder ser repetido na corrida seguinte.
  */
-async function enviarReservando({ supabase, enviarEmail, resumo, tabela, colunaItem, itemId, associacaoId, antecedencia, destinos, montar }) {
+async function enviarReservando({ supabase, enviarEmail, resumo, tabela, colunaItem, itemId, associacaoId, antecedencia, destinos, montar, registarErro }) {
   for (const m of destinos) {
     const chave = { [colunaItem]: itemId, utilizador_id: m.utilizador_id, antecedencia_dias: antecedencia };
     const reserva = await supabase
@@ -31,6 +31,7 @@ async function enviarReservando({ supabase, enviarEmail, resumo, tabela, colunaI
       .select('id');
     if (reserva.error) {
       resumo.falhas++;
+      registarErro(`Reserva falhou (${tabela})`, reserva.error);
       continue;
     }
     if (!reserva.data?.length) {
@@ -40,8 +41,9 @@ async function enviarReservando({ supabase, enviarEmail, resumo, tabela, colunaI
     try {
       await enviarEmail({ para: m.utilizador.email, ...montar(m) });
       resumo.enviados++;
-    } catch {
+    } catch (erroEnvio) {
       resumo.falhas++;
+      registarErro('Envio falhou', erroEnvio);
       const { error: erroLimpeza } = await supabase.from(tabela).delete().match(chave);
       if (erroLimpeza) {
         // A reserva ficou gravada sem email enviado: precisa de limpeza manual para o alerta poder repetir.
@@ -62,7 +64,7 @@ const destinatarios = (membros, associacaoId, perfis) =>
  * Cada associação só alerta os seus membros. O resumo soma os dois tipos.
  * Em modo de entrega, os prazos dos documentos não são lidos, enviados nem reservados.
  */
-export async function correrAlertas({ supabase, enviarEmail, urlCliente, hoje = hojeLisboa(), modoEntrega = false }) {
+export async function correrAlertas({ supabase, enviarEmail, urlCliente, hoje = hojeLisboa(), modoEntrega = false, registarErro = () => {} }) {
   const resumo = { enviados: 0, ignorados: 0, falhas: 0, reservasPorLimpar: 0 };
   const base = String(urlCliente ?? '').replace(/\/+$/, '');
   const alvo = new Map(ANTECEDENCIAS.map((n) => [paraIso(paraUtc(hoje) + n * DIA_MS), n]));
@@ -78,7 +80,9 @@ export async function correrAlertas({ supabase, enviarEmail, urlCliente, hoje = 
       ? { data: [], error: null }
       : supabase.from('prazo_documento').select('id, associacao_id, descricao, data, documento(tipo, titulo)').in('data', datas),
   ]);
-  if (tarefas.error || prazosDoc.error) throw new Error('alertas_leitura_falhou');
+  if (tarefas.error || prazosDoc.error) {
+    throw new Error('alertas_leitura_falhou', { cause: tarefas.error || prazosDoc.error });
+  }
   if (!tarefas.data?.length && !prazosDoc.data?.length) return resumo;
 
   const ids = [...new Set([...tarefas.data, ...prazosDoc.data].map((t) => t.associacao_id))];
@@ -86,12 +90,15 @@ export async function correrAlertas({ supabase, enviarEmail, urlCliente, hoje = 
     supabase.from('membro').select('associacao_id, utilizador_id, perfis, utilizador(nome, email)').in('associacao_id', ids),
     supabase.from('associacao').select('id, nome').in('id', ids),
   ]);
-  if (membros.error || associacoes.error) throw new Error('alertas_leitura_falhou');
+  if (membros.error || associacoes.error) {
+    throw new Error('alertas_leitura_falhou', { cause: membros.error || associacoes.error });
+  }
   const nomes = new Map(associacoes.data.map((a) => [a.id, a.nome]));
 
   for (const t of tarefas.data) {
     const antecedencia = alvo.get(t.prazo);
     await enviarReservando({
+      registarErro,
       supabase,
       enviarEmail,
       resumo,
@@ -124,6 +131,7 @@ export async function correrAlertas({ supabase, enviarEmail, urlCliente, hoje = 
   for (const p of prazosDoc.data) {
     const antecedencia = alvo.get(p.data);
     await enviarReservando({
+      registarErro,
       supabase,
       enviarEmail,
       resumo,
