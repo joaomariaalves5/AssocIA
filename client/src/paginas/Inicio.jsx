@@ -1,9 +1,9 @@
 import { usePainel } from '../auth/PainelContext.jsx';
-import PainelEventos from '../componentes/PainelEventos.jsx';
+import PainelResumo from '../componentes/PainelResumo.jsx';
 import { formatarData } from '../registo/datas.js';
 import { perfisParaMostrar, tituloDoPainel } from '../navegacao/perfis.js';
 
-// Estrutura do painel (B1 a B3). O conteúdo de cada painel chega com as funcionalidades.
+// Painel (B1 a B3): identificação de quem entrou e resumo dos prazos de cada perfil.
 export default function Inicio() {
   const { dados } = usePainel();
   const { associacao, utilizador } = dados;
@@ -31,7 +31,7 @@ export default function Inicio() {
           ))}
         </ul>
       </div>
-      {(dados.painel === 'direcao' || dados.painel === 'colaborador') && <PainelEventos />}
+      <PainelResumo perfis={dados.perfis ?? []} />
     </section>
   );
 }

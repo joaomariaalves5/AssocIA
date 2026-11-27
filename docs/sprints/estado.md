@@ -5,7 +5,7 @@ Atualizado: 2026-11-27
 ## Sprint atual
 Sprint 4 (27 nov a 10 dez 2026): entrega de 10 dez, só com as funcionalidades do cronograma e o resto escondido por um modo de entrega. Detalhe em `docs/sprints/sprint-4.md`.
 Sprints 1, 2 e 3 concluídos (`sprint-1.md`, `sprint-2.md`, `sprint-3.md`).
-Próximo passo: `/desenvolver AS-24`. Por fazer pelo João: segredos da tarefa de alertas no GitHub (as execuções de 23 a 27 nov falharam por falta de `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `URL_CLIENTE`); pôr `MODO_ENTREGA=true` no `.env` e criar a variável de repositório `MODO_ENTREGA=true` no GitHub. A verificação da AS-21 no browser não foi feita (fica para o ensaio, AS-27). A verificação da AS-23 no browser e no telemóvel também não foi feita (fica para o ensaio, AS-27).
+Próximo passo: `/desenvolver AS-25`. Por fazer pelo João: segredos da tarefa de alertas no GitHub (as execuções de 23 a 27 nov falharam por falta de `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `URL_CLIENTE`); pôr `MODO_ENTREGA=true` no `.env` e criar a variável de repositório `MODO_ENTREGA=true` no GitHub. A verificação da AS-21 no browser não foi feita (fica para o ensaio, AS-27). A verificação da AS-23 no browser e no telemóvel também não foi feita (fica para o ensaio, AS-27). A verificação da AS-24 no browser e no telemóvel também não foi feita (fica para o ensaio, AS-27).
 
 Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcionalidades principais e os alertas. Stripe, convocatórias, burocracias, câmara, administração e telemóvel ficam para fev–mai 2027. De 26 nov a 11 dez fica uma reserva para acabamentos e para ensaiar a demonstração. A quota cobra-se por mandato (ver `sprint-3.md`). Alterado a 27 nov: as convocatórias (só pré-visualização) e os prazos inseridos à mão entram na apresentação de 10 dez (ver `sprint-4.md`).
 
@@ -35,7 +35,7 @@ Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcional
 | AS-21 | Modo de entrega | 4 | Feito (2026-11-27) |
 | AS-22 | Prazos inseridos à mão (servidor) | 4 | Feito (2026-11-27) |
 | AS-23 | Calendário: criar, editar e apagar prazos (B4) | 4 | Feito (2026-11-27) |
-| AS-24 | Painel de próximos prazos (B1, B2, B3) | 4 | Por fazer |
+| AS-24 | Painel de próximos prazos (B1, B2, B3) | 4 | Feito (2026-11-27) |
 | AS-25 | Convocatórias da AG (servidor) | 4 | Por fazer |
 | AS-26 | Convocatórias (B12) | 4 | Por fazer |
 | AS-27 | Integração e ensaio | 4 | Por fazer |
@@ -65,6 +65,8 @@ AS-22 (27 nov 2026): prazos inseridos à mão, só servidor. Tabelas novas `praz
 AS-23 (27 nov 2026): B4 com "Novo prazo" para a Direção e a Mesa da AG (a Mesa só cria na área AG), detalhe com quem criou e com que perfil, editar e apagar com confirmação só para quem tem permissão, erros do servidor no formulário. Corrigido "Documento: null" nos prazos à mão; datas dos prazos limitadas a 2000–2100 no servidor. Testes: 1034 ok (cliente 230, servidor 804), lint e build ok (aviso de chunk > 500 kB). Revisão sem bloqueantes. Não verificado no browser nem no telemóvel (fica para o ensaio, AS-27). Notas não bloqueantes da revisão: (a) falha na leitura de `prazo_manual` trava todos os alertas; (b) numa corrida rara a Mesa recebe 404 em vez de 403 no PATCH; (c) a RLS de `alerta_prazo_manual_enviado` deixa a Mesa ler os ids de quem recebeu alertas da AG; (d) data A para B para A não volta a avisar para A.
 
 Atualizado pelo `escriba` em cada `/concluir`.
+
+AS-24 (27 nov 2026): painel com próximos prazos (B1, B2, B3). A rota `/api/painel/eventos` foi substituída por `/api/painel/resumo` (um pedido por painel). No máximo 5 próximos prazos, sem limite de 30 dias; os contadores são a 30 dias. Prazos de documentos e prazos à mão já passados ficam fora do painel. Tarefas e prazos à mão juntam-se por data, com dias e urgência; cada linha abre o evento ou o prazo no calendário. Testes: cliente 251 ok, servidor 816 ok (inclui 6 de um ficheiro local do seed remoto, não incluído na história), lint e build ok. Por corrigir, não bloqueantes: (a) membro sem perfil vê erro no painel; (b) "Sem eventos próximos." em B1/B3 pode esconder contadores de tarefas por tratar; (c) "Em 1 eventos".
 
 Regras da câmara (26 nov 2026, decisão fora das histórias): as regras do concelho passam a ser os modelos dos pedidos da câmara (ver o histórico em `docs/produto/visao-e-ambito.md`). A implementação da página da câmara continua em fev–mai 2027. Já feito: docs de produto atualizados; migration `20261126100000` (aplicada ao Supabase local e remoto) com as regras do Sardoal pelos requerimentos da câmara: ruído e recinto com 15 dias corridos, Audiogest em vez de PassMúsica, SPA, Audiogest e seguros com o prazo do requerimento nas festas do Sardoal, prova desportiva com 30 dias; o motor aceita `substitui_regra_id` (uma regra do concelho substitui a nacional). No caso de referência, o prazo crítico passa de 9 out para 16 out. Os eventos já existentes só recalculam as tarefas quando são editados. Os modelos reais da AJS ficam em `docs/_fonte/camara-sardoal/`, fora do git (têm dados pessoais). Testes: servidor 608 ok, client 202 ok, lint ok.
 

@@ -31,47 +31,68 @@ export function criarRotasPainel(supabase, { hoje = () => hojeEmPortugal(), modo
     }
   });
 
-  // Dados dos painéis B1 (Direção) e B3 (Colaborador): próximos eventos e tarefas por prazo.
-  router.get('/painel/eventos', membro, exigirPerfil('direcao', 'colaborador'), async (req, res, next) => {
+  // Dados dos painéis B1 (Direção), B2 (Mesa da AG) e B3 (Colaborador), num só pedido.
+  // Mesmo filtro do calendário: tarefas de eventos (Direção, Colaborador) e prazos à mão (Direção:
+  // todos; Mesa da AG: só os da área AG; Colaborador: nenhum). Vários perfis somam o que veem.
+  // Os prazos de documentos ficam fora do painel.
+  router.get('/painel/resumo', membro, exigirPerfil('direcao', 'mesa_ag', 'colaborador'), async (req, res, next) => {
     try {
       const assocId = req.membro.associacaoId;
+      const perfis = req.membro.perfis;
       const dia = hoje();
-      const { data: eventos, error: e1 } = await supabase
-        .from('evento')
-        .select('id, nome, local, inicio, fim')
-        .eq('associacao_id', assocId)
-        .order('inicio', { ascending: true });
-      if (e1) throw e1;
-      const { data: tarefas, error: e2 } = await supabase
-        .from('tarefa_checklist')
-        .select('id, evento_id, entidade, tarefa, prazo, tratada')
-        .eq('associacao_id', assocId);
-      if (e2) throw e2;
+      const verEventos = perfis.includes('direcao') || perfis.includes('colaborador');
+      const verManuais = perfis.includes('direcao') || perfis.includes('mesa_ag');
 
-      const porEvento = new Map((eventos ?? []).map((e) => [e.id, e]));
+      // O service role ignora o RLS: filtrar sempre pela associação do pedido.
+      let eventos = [];
+      let tarefas = [];
+      if (verEventos) {
+        const { data: dadosEventos, error: e1 } = await supabase
+          .from('evento')
+          .select('id, nome, local, inicio, fim')
+          .eq('associacao_id', assocId)
+          .order('inicio', { ascending: true });
+        if (e1) throw e1;
+        const { data: dadosTarefas, error: e2 } = await supabase
+          .from('tarefa_checklist')
+          .select('id, evento_id, entidade, tarefa, prazo, tratada')
+          .eq('associacao_id', assocId);
+        if (e2) throw e2;
+        eventos = dadosEventos ?? [];
+        tarefas = dadosTarefas ?? [];
+      }
+
+      let manuais = [];
+      if (verManuais) {
+        let consulta = supabase
+          .from('prazo_manual')
+          .select('id, descricao, data, area')
+          .eq('associacao_id', assocId);
+        if (!perfis.includes('direcao')) consulta = consulta.eq('area', 'ag');
+        const { data, error } = await consulta;
+        if (error) throw error;
+        manuais = data ?? [];
+      }
+
+      /** Item de uma lista de prazos; null se a data não for válida. */
+      const item = (tipo, id, titulo, prazo, extra) => {
+        const { nivel, dias } = urgencia({ prazo }, dia);
+        if (dias === null) return null;
+        return { tipo, id, titulo, data: String(prazo).slice(0, 10), dias, urgencia: nivel, ...extra };
+      };
+
+      const porEvento = new Map(eventos.map((e) => [e.id, e]));
       const contagem = new Map();
       const porTratar = [];
-      for (const t of tarefas ?? []) {
+      for (const t of tarefas) {
         const c = contagem.get(t.evento_id) ?? { total: 0, tratadas: 0 };
         c.total += 1;
         if (t.tratada) c.tratadas += 1;
         contagem.set(t.evento_id, c);
-        const ev = porEvento.get(t.evento_id);
-        if (!t.tratada && ev) {
-          const { nivel, dias } = urgencia(t, dia);
-          porTratar.push({
-            id: t.id,
-            evento: { id: ev.id, nome: ev.nome },
-            entidade: t.entidade ?? null,
-            tarefa: t.tarefa,
-            prazo: t.prazo ?? null,
-            dias,
-            nivel,
-          });
-        }
+        if (!t.tratada && porEvento.has(t.evento_id)) porTratar.push(t);
       }
 
-      const proximos_eventos = (eventos ?? [])
+      const proximos_eventos = eventos
         .filter((e) => String(e.fim) >= dia)
         .map((e) => {
           const c = contagem.get(e.id) ?? { total: 0, tratadas: 0 };
@@ -86,25 +107,38 @@ export function criarRotasPainel(supabase, { hoje = () => hojeEmPortugal(), modo
           };
         });
 
-      const porPrazo = (a, b) => a.dias - b.dias || a.evento.nome.localeCompare(b.evento.nome, 'pt');
-      const comPrazo = porTratar.filter((t) => t.dias !== null);
-      const tarefas_urgentes = comPrazo
-        .filter((t) => t.nivel === 'atrasado' || t.nivel === 'urgente')
-        .sort(porPrazo);
-      const proximos_prazos = comPrazo.filter((t) => t.dias <= 30).sort(porPrazo).slice(0, LIMITE_PRAZOS);
-      const em30 = comPrazo.filter((t) => t.dias >= 0 && t.dias <= 30);
+      const itensTarefas = porTratar
+        .map((t) => {
+          const ev = porEvento.get(t.evento_id);
+          return item('evento', t.id, t.tarefa, t.prazo, {
+            evento: { id: ev.id, nome: ev.nome },
+            entidade: t.entidade ?? null,
+          });
+        })
+        .filter(Boolean);
+      // Os prazos à mão já passados não entram no painel (continuam no calendário).
+      const itensManuais = manuais
+        .map((p) => item('manual', p.id, p.descricao, p.data, { area: p.area }))
+        .filter((i) => i && i.dias >= 0);
+
+      const porData = (a, b) => a.data.localeCompare(b.data) || a.titulo.localeCompare(b.titulo, 'pt');
+      const todos = [...itensTarefas, ...itensManuais].sort(porData);
+      const tarefas_urgentes = itensTarefas
+        .filter((t) => t.urgencia === 'atrasado' || t.urgencia === 'urgente')
+        .sort(porData);
+      const em30 = todos.filter((i) => i.dias >= 0 && i.dias <= 30);
 
       return res.json({
         hoje: dia,
         proximos_eventos,
         tarefas_urgentes,
-        proximos_prazos,
+        proximos_prazos: todos.slice(0, LIMITE_PRAZOS),
         contadores: {
           tarefas_por_tratar: porTratar.length,
-          eventos_com_tarefas_por_tratar: new Set(porTratar.map((t) => t.evento.id)).size,
-          tarefas_atrasadas: comPrazo.filter((t) => t.nivel === 'atrasado').length,
+          eventos_com_tarefas_por_tratar: new Set(porTratar.map((t) => t.evento_id)).size,
+          tarefas_atrasadas: itensTarefas.filter((t) => t.urgencia === 'atrasado').length,
           prazos_30_dias: em30.length,
-          prazos_menos_15_dias: em30.filter((t) => t.dias < 15).length,
+          prazos_menos_15_dias: em30.filter((i) => i.dias < 15).length,
         },
       });
     } catch (e) {

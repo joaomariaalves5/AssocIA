@@ -269,10 +269,12 @@ describe('calendário e painel', () => {
     expect(await tipos(false, 'mesa')).toEqual(['documento']);
   });
 
-  it('modo ligado: o painel de eventos não consulta documentos', async () => {
-    const res = await pedir(true, 'get', '/api/painel/eventos', 'direcao');
-    expect(res.status).toBe(200);
-    expect(res.body.proximos_prazos.map((p) => p.tarefa)).toEqual(['Pedir licença']);
+  it.each([true, false])('o painel não consulta documentos (modo de entrega: %s)', async (modo) => {
+    for (const [quem, esperados] of [['direcao', ['Pedir licença']], ['mesa', []], ['colaborador', ['Pedir licença']]]) {
+      const res = await pedir(modo, 'get', '/api/painel/resumo', quem);
+      expect(res.status).toBe(200);
+      expect(res.body.proximos_prazos.map((p) => p.titulo)).toEqual(esperados);
+    }
     expect(consultadas).not.toContain('prazo_documento');
     expect(consultadas).not.toContain('documento');
   });
