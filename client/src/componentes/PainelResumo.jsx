@@ -152,7 +152,11 @@ export default function PainelResumo({ perfis }) {
     );
   }
 
-  if (eventos.length === 0 && urgentes.length === 0 && prazos.length === 0) {
+  const porTratar = contadores.tarefas_por_tratar ?? 0;
+  const eventosPorTratar = contadores.eventos_com_tarefas_por_tratar ?? 0;
+
+  // Tarefas sem prazo, ou de eventos já passados, contam mesmo sem nada nas listas.
+  if (eventos.length === 0 && urgentes.length === 0 && prazos.length === 0 && porTratar === 0) {
     return <p className="mt-6 rounded-2xl bg-fundo p-4 text-sm text-cinza">Sem eventos próximos.</p>;
   }
 
@@ -162,8 +166,8 @@ export default function PainelResumo({ perfis }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Contador
           titulo="Tarefas por tratar"
-          valor={contadores.tarefas_por_tratar ?? 0}
-          detalhe={`Em ${contadores.eventos_com_tarefas_por_tratar ?? 0} eventos`}
+          valor={porTratar}
+          detalhe={`Em ${eventosPorTratar} ${eventosPorTratar === 1 ? 'evento' : 'eventos'}`}
         />
         <Contador titulo="Prazos nos próximos 30 dias" valor={prazos30} detalhe={`${menos15} com menos de 15 dias`} />
         <Contador titulo="Atrasadas" valor={atrasadas} destaque={atrasadas > 0} />

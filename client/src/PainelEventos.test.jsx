@@ -171,6 +171,25 @@ describe('B1 e B3', () => {
     expect(await screen.findByText('Sem eventos próximos.')).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Próximos prazos' })).not.toBeInTheDocument();
   });
+
+  it.each(['direcao', 'colaborador'])('%s com tarefas por tratar fora das listas vê o contador', async (perfil) => {
+    const contadores = { ...VAZIO.contadores, tarefas_por_tratar: 2, eventos_com_tarefas_por_tratar: 1 };
+    simular([perfil], () => resposta({ ...VAZIO, contadores }));
+    await abrir();
+    expect(await screen.findByText('Sem prazos próximos.')).toBeInTheDocument();
+    expect(cartao('Tarefas por tratar')).toHaveTextContent('2Em 1 evento');
+    expect(cartao('Tarefas por tratar')).not.toHaveTextContent('eventos');
+  });
+});
+
+describe('sem perfil', () => {
+  it('não pede o resumo nem mostra erro', async () => {
+    const f = simular([], () => resposta({ estado: 'erro', mensagem: 'Sem permissão.' }, 403));
+    await abrir();
+    expect(await screen.findByText('Associação: Associação de Jovens do Sardoal')).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(pedidosPainel(f)).toEqual([]);
+  });
 });
 
 describe('B2 Mesa da AG', () => {
