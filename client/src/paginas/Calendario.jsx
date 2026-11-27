@@ -2,6 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiFetch, ErroApi, NaoAutorizado } from '../api.js';
 import { SERVICO_INDISPONIVEL } from '../auth/mensagens.js';
+import { usePainel } from '../auth/PainelContext.jsx';
+import { Janela } from '../componentes/janela.jsx';
+import { NovoPrazo, PrazoManual } from '../componentes/prazos.jsx';
+import { EtiquetaUrgencia } from '../componentes/urgencia.jsx';
+import { areasDePrazo, podeCriarPrazo, rotuloArea } from '../navegacao/prazos.js';
 import { APRESENTACAO_URGENCIA, NIVEIS_URGENCIA } from '../navegacao/urgencia.js';
 import { formatarData } from '../registo/datas.js';
 
@@ -35,28 +40,6 @@ function mesInicial() {
   return { ano: agora.getFullYear(), mes: agora.getMonth() };
 }
 
-function descricaoDias(item) {
-  const n = Math.abs(item.dias);
-  const unidade = n === 1 ? 'dia' : 'dias';
-  if (item.dias < 0) return `há ${n} ${unidade}`;
-  if (item.dias === 0) return 'hoje';
-  return `em ${n} ${unidade}`;
-}
-
-function EtiquetaUrgencia({ item }) {
-  const a = APRESENTACAO_URGENCIA[item.urgencia];
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${
-        a?.etiqueta ?? 'bg-black/5 text-cinza'
-      }`}
-    >
-      <span aria-hidden="true" className={`h-2 w-2 rounded-full ${a?.ponto ?? 'bg-cinza'}`} />
-      {a?.rotulo ?? item.urgencia} · {descricaoDias(item)}
-    </span>
-  );
-}
-
 function Legenda() {
   return (
     <ul aria-label="Legenda de urgência" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-cinza">
@@ -71,68 +54,52 @@ function Legenda() {
 }
 
 function DetalheDocumento({ item, aoFechar }) {
-  const botao = useRef(null);
-  useEffect(() => {
-    botao.current?.focus();
-    const aoTecla = (e) => {
-      if (e.key === 'Escape') aoFechar();
-    };
-    document.addEventListener('keydown', aoTecla);
-    return () => document.removeEventListener('keydown', aoTecla);
-  }, [aoFechar]);
-
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-0 sm:items-center sm:p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="titulo-prazo-documento"
-        className="max-h-full w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 sm:rounded-2xl"
-      >
-        <h2 id="titulo-prazo-documento" className="break-words text-xl font-bold">
-          {item.titulo}
-        </h2>
-        <p className="mt-1 text-sm font-semibold">{formatarData(item.data)}</p>
-        <div className="mt-2">
-          <EtiquetaUrgencia item={item} />
-        </div>
-        <dl className="mt-4 flex flex-col gap-3 text-sm">
-          <div>
-            <dt className="text-cinza">Documento de origem</dt>
-            <dd className="break-words font-semibold">{item.documento_titulo}</dd>
-          </div>
-          <div>
-            <dt className="text-cinza">Trecho de origem</dt>
-            <dd>
-              <blockquote className="mt-1 break-words rounded-xl border-l-4 border-verde bg-fundo p-3 italic">
-                {item.trecho_origem}
-              </blockquote>
-            </dd>
-          </div>
-          <div>
-            <dt className="sr-only">Confirmação</dt>
-            <dd>
-              Confirmado por {item.confirmado_por_nome ?? 'Utilizador removido'}
-              {item.confirmado_perfil_rotulo ? ` (${item.confirmado_perfil_rotulo})` : ''}
-            </dd>
-          </div>
-        </dl>
-        <button
-          ref={botao}
-          type="button"
-          onClick={aoFechar}
-          className={`mt-5 h-11 rounded-full bg-texto px-6 text-sm font-semibold text-white ${FOCO}`}
-        >
-          Fechar
-        </button>
+    <Janela titulo={item.titulo} aoFechar={aoFechar}>
+      <p className="mt-1 text-sm font-semibold">{formatarData(item.data)}</p>
+      <div className="mt-2">
+        <EtiquetaUrgencia item={item} />
       </div>
-    </div>
+      <dl className="mt-4 flex flex-col gap-3 text-sm">
+        <div>
+          <dt className="text-cinza">Documento de origem</dt>
+          <dd className="break-words font-semibold">{item.documento_titulo}</dd>
+        </div>
+        <div>
+          <dt className="text-cinza">Trecho de origem</dt>
+          <dd>
+            <blockquote className="mt-1 break-words rounded-xl border-l-4 border-verde bg-fundo p-3 italic">
+              {item.trecho_origem}
+            </blockquote>
+          </dd>
+        </div>
+        <div>
+          <dt className="sr-only">Confirmação</dt>
+          <dd>
+            Confirmado por {item.confirmado_por_nome ?? 'Utilizador removido'}
+            {item.confirmado_perfil_rotulo ? ` (${item.confirmado_perfil_rotulo})` : ''}
+          </dd>
+        </div>
+      </dl>
+      <button
+        type="button"
+        onClick={aoFechar}
+        className={`mt-5 h-11 rounded-full bg-texto px-6 text-sm font-semibold text-white ${FOCO}`}
+      >
+        Fechar
+      </button>
+    </Janela>
   );
+}
+
+function origemDoPrazo(item) {
+  if (item.tipo === 'evento') return `Evento: ${item.evento_nome}`;
+  if (item.tipo === 'manual') return `Inserido à mão · Área: ${rotuloArea(item.area)}`;
+  return `Documento: ${item.documento_titulo}`;
 }
 
 function LinhaPrazo({ item, aoAbrir }) {
   const a = APRESENTACAO_URGENCIA[item.urgencia];
-  const origem = item.tipo === 'evento' ? item.evento_nome : item.documento_titulo;
   return (
     <li>
       <button
@@ -143,9 +110,7 @@ function LinhaPrazo({ item, aoAbrir }) {
         <span className="w-14 shrink-0 text-sm font-bold">{formatarData(item.data, { comAno: false })}</span>
         <span className="min-w-0 flex-1">
           <span className="block break-words font-semibold">{item.titulo}</span>
-          <span className="block break-words text-sm text-cinza">
-            {item.tipo === 'evento' ? 'Evento' : 'Documento'}: {origem}
-          </span>
+          <span className="block break-words text-sm text-cinza">{origemDoPrazo(item)}</span>
         </span>
         <EtiquetaUrgencia item={item} />
       </button>
@@ -153,14 +118,24 @@ function LinhaPrazo({ item, aoAbrir }) {
   );
 }
 
-// B4 Calendário: prazos confirmados dos documentos e prazos das tarefas dos eventos (GET /api/calendario).
+// B4 Calendário: prazos confirmados dos documentos, das tarefas dos eventos e inseridos à mão
+// (GET /api/calendario). Os prazos à mão criam-se, editam-se e apagam-se aqui.
 export default function Calendario() {
   const navigate = useNavigate();
+  const { dados: painel } = usePainel();
+  const areas = areasDePrazo(painel?.perfis);
+  const podeCriar = podeCriarPrazo(painel?.perfis);
   const [{ ano, mes }, setMes] = useState(mesInicial);
   const [estado, setEstado] = useState({ fase: 'a_carregar', hoje: null, itens: [], erro: '' });
   const [diaSelecionado, setDiaSelecionado] = useState(null);
-  const [documento, setDocumento] = useState(null);
+  // Janela aberta: null, { tipo: 'novo' }, { tipo: 'documento', item } ou { tipo: 'manual', item }.
+  const [janela, setJanela] = useState(null);
+  // Muda depois de cada escrita, para voltar a pedir os prazos mesmo sem mudar de mês.
+  const [versao, setVersao] = useState(0);
   const pedido = useRef(0);
+  const botaoNovo = useRef(null);
+  // Para onde vai o foco quando a janela fecha e o prazo que a abriu vai ser redesenhado.
+  const destinoFoco = useRef(null);
 
   const grelha = useMemo(() => construirGrelha(ano, mes), [ano, mes]);
   const de = grelha[0].data;
@@ -186,7 +161,7 @@ export default function Calendario() {
     return () => {
       pedido.current += 1;
     };
-  }, [carregar]);
+  }, [carregar, versao]);
 
   const mudarMes = (delta) => {
     setDiaSelecionado(null);
@@ -213,18 +188,46 @@ export default function Calendario() {
   const itensDoMes = estado.itens.filter((i) => i.data.startsWith(prefixoMes));
   const itensLista = diaSelecionado ? porDia.get(diaSelecionado) ?? [] : itensDoMes;
 
+  const abrirJanela = (nova) => {
+    destinoFoco.current = null;
+    setJanela(nova);
+  };
   const abrir = (item) => {
     if (item.tipo === 'evento') navigate(`/eventos/${item.evento_id}`);
-    else setDocumento(item);
+    else abrirJanela({ tipo: item.tipo, item });
   };
-  const fechar = useCallback(() => setDocumento(null), []);
+  const fechar = () => setJanela(null);
+
+  const fecharERecarregar = () => {
+    destinoFoco.current = botaoNovo.current;
+    setJanela(null);
+    setVersao((v) => v + 1);
+  };
+  // Depois de criar ou editar: mostra o mês e o dia do prazo. A urgência vem do novo pedido.
+  const aoGravar = (prazo) => {
+    setMes({ ano: Number(prazo.data.slice(0, 4)), mes: Number(prazo.data.slice(5, 7)) - 1 });
+    setDiaSelecionado(prazo.data);
+    fecharERecarregar();
+  };
 
   const nomeMes = `${MESES[mes].charAt(0).toUpperCase()}${MESES[mes].slice(1)} de ${ano}`;
   const botaoNav = `h-11 rounded-full border border-black/15 px-4 text-sm font-semibold ${FOCO}`;
 
   return (
     <section>
-      <h1 className="text-2xl font-bold sm:text-3xl">Calendário</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold sm:text-3xl">Calendário</h1>
+        {podeCriar && (
+          <button
+            ref={botaoNovo}
+            type="button"
+            onClick={() => abrirJanela({ tipo: 'novo' })}
+            className={`h-11 rounded-full bg-texto px-6 text-sm font-semibold text-white ${FOCO}`}
+          >
+            Novo prazo
+          </button>
+        )}
+      </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => mudarMes(-1)} className={botaoNav} aria-label="Mês anterior">
@@ -328,7 +331,9 @@ export default function Calendario() {
                 A carregar prazos…
               </p>
             ) : itensLista.length === 0 ? (
-              <p className="mt-2 rounded-2xl bg-fundo p-4 text-sm text-cinza">Sem prazos neste mês.</p>
+              <p className="mt-2 rounded-2xl bg-fundo p-4 text-sm text-cinza">
+                {diaSelecionado ? 'Sem prazos neste dia.' : 'Sem prazos neste mês.'}
+              </p>
             ) : (
               <ul className="mt-2 divide-y divide-black/10 overflow-hidden rounded-2xl border border-black/10">
                 {itensLista.map((item) => (
@@ -340,7 +345,20 @@ export default function Calendario() {
         </>
       )}
 
-      {documento && <DetalheDocumento item={documento} aoFechar={fechar} />}
+      {janela?.tipo === 'documento' && <DetalheDocumento item={janela.item} aoFechar={fechar} />}
+      {janela?.tipo === 'novo' && (
+        <NovoPrazo areas={areas} aoGravado={aoGravar} aoFechar={fechar} destinoFoco={destinoFoco} />
+      )}
+      {janela?.tipo === 'manual' && (
+        <PrazoManual
+          item={janela.item}
+          areas={areas}
+          aoGravado={aoGravar}
+          aoApagado={fecharERecarregar}
+          aoFechar={({ recarregar }) => (recarregar ? fecharERecarregar() : fechar())}
+          destinoFoco={destinoFoco}
+        />
+      )}
     </section>
   );
 }
