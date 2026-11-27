@@ -25,8 +25,9 @@ export function podeGerirPrazo(perfis, area) {
 }
 
 function dataValida(v) {
-  // O ano 0000 não existe na base de dados.
-  if (typeof v !== 'string' || !DATA.test(v) || v.startsWith('0000')) return false;
+  if (typeof v !== 'string' || !DATA.test(v)) return false;
+  // Um ano mal escrito (0026) seria aceite pela base de dados e não aparecia no calendário.
+  if (v < '2000-01-01' || v > '2100-12-31') return false;
   const d = new Date(`${v}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
 }

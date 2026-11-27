@@ -327,6 +327,7 @@ describe('prazos à mão: validação', () => {
   const INVALIDOS = [
     ['descricao', undefined], ['descricao', ''], ['descricao', '   '], ['descricao', 5], ['descricao', 'a'.repeat(201)],
     ['data', undefined], ['data', ''], ['data', '2026-02-30'], ['data', '27/11/2026'], ['data', '0000-01-01'], ['data', 20261127],
+    ['data', '0026-11-27'], ['data', '1999-12-31'], ['data', '2101-01-01'],
     ['area', undefined], ['area', 'AG'], ['area', 'outra'],
   ];
 
