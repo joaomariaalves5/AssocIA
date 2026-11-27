@@ -22,3 +22,4 @@ jobs:
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           EMAIL_REMETENTE: ${{ secrets.EMAIL_REMETENTE }}
           URL_CLIENTE: ${{ secrets.URL_CLIENTE }}
+          MODO_ENTREGA: ${{ vars.MODO_ENTREGA }}

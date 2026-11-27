@@ -64,7 +64,7 @@ export function validarMandato(corpo) {
   };
 }
 
-export function criarRotasQuotas(supabase, { hoje = () => hojeEmPortugal(), enviarEmail } = {}) {
+export function criarRotasQuotas(supabase, { hoje = () => hojeEmPortugal(), enviarEmail, modoEntrega = false } = {}) {
   const router = Router();
   const membro = exigirMembro(supabase);
   // Ler: Direção. Escrever: Direção com acesso a finanças.
@@ -126,6 +126,7 @@ export function criarRotasQuotas(supabase, { hoje = () => hojeEmPortugal(), envi
         pode_editar: req.membro.acesso_financas,
         socios_em_atraso: emAtraso,
         total_em_atraso: emAtraso.length,
+        ...(modoEntrega ? { lembrete_em_breve: true } : {}),
       });
     } catch (e) {
       return next(e);
@@ -204,7 +205,8 @@ export function criarRotasQuotas(supabase, { hoje = () => hojeEmPortugal(), envi
   });
 
   // Lembrete manual: só a Direção com acesso a finanças, nunca automático. Sem limite de reenvios.
-  router.post('/lembretes', membro, escrever, async (req, res, next) => {
+  // Em modo de entrega a rota não é registada e o pedido cai no 404 genérico.
+  const lembrar = async (req, res, next) => {
     try {
       if (!corpoValido(req, res)) return undefined;
       const { socio_id: socioId } = req.body;
@@ -277,7 +279,8 @@ export function criarRotasQuotas(supabase, { hoje = () => hojeEmPortugal(), envi
     } catch (e) {
       return next(e);
     }
-  });
+  };
+  if (!modoEntrega) router.post('/lembretes', membro, escrever, lembrar);
 
   router.put('/mandato', membro, escrever, async (req, res, next) => {
     try {

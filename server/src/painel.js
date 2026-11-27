@@ -5,7 +5,7 @@ import { menuDosPerfis, perfilPrincipal, perfisDetalhe, painelTitulo } from './m
 
 const LIMITE_PRAZOS = 5;
 
-export function criarRotasPainel(supabase, { hoje = () => hojeEmPortugal() } = {}) {
+export function criarRotasPainel(supabase, { hoje = () => hojeEmPortugal(), modoEntrega = false } = {}) {
   const router = Router();
   const membro = exigirMembro(supabase);
 
@@ -24,7 +24,7 @@ export function criarRotasPainel(supabase, { hoje = () => hojeEmPortugal() } = {
         perfis_detalhe: perfisDetalhe(perfis),
         painel: perfilPrincipal(perfis),
         painel_titulo: painelTitulo(perfis),
-        menu: menuDosPerfis(perfis),
+        menu: menuDosPerfis(perfis, { modoEntrega }),
       });
     } catch (e) {
       return next(e);

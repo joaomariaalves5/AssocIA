@@ -1,5 +1,6 @@
 import { Navigate, useParams } from 'react-router-dom';
 import { usePainel } from '../auth/PainelContext.jsx';
+import EcraSimples, { EcraIndisponivel } from '../componentes/EcraSimples.jsx';
 import { CHAVES_DE_MENU } from '../navegacao/perfis.js';
 
 // Página provisória de cada item do menu; as funcionalidades chegam noutras histórias.
@@ -17,13 +18,6 @@ export default function PaginaItem() {
       </section>
     );
   }
-  const indisponivel = item.estado === 'em_breve';
-  return (
-    <section>
-      <h1 className="text-2xl font-bold sm:text-3xl">{item.rotulo}</h1>
-      <p className="mt-2 text-cinza">
-        {indisponivel ? 'Este ecrã ainda não está disponível.' : 'Este ecrã chega numa próxima história.'}
-      </p>
-    </section>
-  );
+  if (item.estado === 'em_breve') return <EcraIndisponivel titulo={item.rotulo} />;
+  return <EcraSimples titulo={item.rotulo} texto="Este ecrã chega numa próxima história." />;
 }

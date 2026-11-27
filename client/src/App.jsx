@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthContext.jsx';
+import { usePainel } from './auth/PainelContext.jsx';
 import { PerfilProvider } from './auth/PerfilContext.jsx';
 import {
   RotaComAssociacao,
@@ -9,6 +10,7 @@ import {
   RotaRecuperacao,
   RotaSemAssociacao,
 } from './auth/Rotas.jsx';
+import { EcraIndisponivel } from './componentes/EcraSimples.jsx';
 import LayoutApp from './componentes/LayoutApp.jsx';
 import Calendario from './paginas/Calendario.jsx';
 import CriarConta from './paginas/CriarConta.jsx';
@@ -27,6 +29,14 @@ import NovaPassword from './paginas/NovaPassword.jsx';
 import RecuperarPassword from './paginas/RecuperarPassword.jsx';
 import Registo from './paginas/Registo.jsx';
 import Utilizadores from './paginas/Utilizadores.jsx';
+
+// Com o item "em_breve", Documentos não é montado (nem pede /api/documentos).
+function RotaDocumentos() {
+  const { dados } = usePainel();
+  const item = dados.menu.find((i) => i.chave === 'documentos');
+  if (item?.estado === 'em_breve') return <EcraIndisponivel titulo={item.rotulo} />;
+  return <Documentos />;
+}
 
 // O Router fica em main.jsx (e nos testes), para poder usar MemoryRouter.
 export default function App() {
@@ -49,7 +59,7 @@ export default function App() {
               <Route element={<LayoutApp />}>
                 <Route path="/" element={<Inicio />} />
                 <Route path="/utilizadores" element={<Utilizadores />} />
-                <Route path="/documentos" element={<Documentos />} />
+                <Route path="/documentos" element={<RotaDocumentos />} />
                 <Route path="/eventos" element={<Eventos />} />
                 <Route path="/eventos/novo" element={<EventoFormulario modo="novo" />} />
                 <Route path="/eventos/:id" element={<EventoChecklist />} />
