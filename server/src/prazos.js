@@ -24,7 +24,8 @@ export function podeGerirPrazo(perfis, area) {
   return perfis.includes('direcao') || (area === 'ag' && perfis.includes('mesa_ag'));
 }
 
-function dataValida(v) {
+/** Data "AAAA-MM-DD" que existe, entre 2000 e 2100. */
+export function dataValida(v) {
   if (typeof v !== 'string' || !DATA.test(v)) return false;
   // Um ano mal escrito (0026) seria aceite pela base de dados e não aparecia no calendário.
   if (v < '2000-01-01' || v > '2100-12-31') return false;
