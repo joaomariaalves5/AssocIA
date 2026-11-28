@@ -47,9 +47,10 @@ where u.id in (
 on conflict (id) do update set nome = excluded.nome, email = excluded.email;
 
 -- Associação Estímulo: Premium, Sardoal, mandato de 15 mar 2025 a 15 mar 2027. NIF fictício.
-insert into public.associacao (id, nome, nif, concelho_id, plano_id, inicio_mandato, fim_mandato, estado)
+-- Antecedência da convocatória da AG pelos estatutos: 8 dias (AS-25).
+insert into public.associacao (id, nome, nif, concelho_id, plano_id, inicio_mandato, fim_mandato, estado, antecedencia_convocatoria_dias)
 select '22222222-2222-4222-8222-222222222201', 'Estímulo', '501234560', c.id, p.id,
-       date '2025-03-15', date '2027-03-15', 'ativa'
+       date '2025-03-15', date '2027-03-15', 'ativa', 8
 from public.concelho c, public.plano p
 where c.nome = 'Sardoal' and c.distrito = 'Santarém' and p.nome = 'Premium'
 on conflict (id) do nothing;
