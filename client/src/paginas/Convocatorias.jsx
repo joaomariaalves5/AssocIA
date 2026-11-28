@@ -189,7 +189,7 @@ function OrdemTrabalhos({ pontos, erro, onMudar }) {
   const idErro = useId();
   const mudar = (chave, texto) => onMudar(pontos.map((p) => (p.chave === chave ? { ...p, texto } : p)));
   return (
-    <fieldset aria-describedby={erro ? idErro : undefined}>
+    <fieldset aria-describedby={erro ? idErro : undefined} className="min-w-0">
       <legend className="mb-2 text-sm font-semibold">Ordem de trabalhos</legend>
       <ol className="flex flex-col gap-2">
         {pontos.map((p, i) => (
