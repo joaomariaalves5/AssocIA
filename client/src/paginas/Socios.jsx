@@ -4,6 +4,7 @@ import { apiFetch, ErroApi, NaoAutorizado } from '../api.js';
 import { SERVICO_INDISPONIVEL } from '../auth/mensagens.js';
 import { usePainel } from '../auth/PainelContext.jsx';
 import { Caixa, CLASSE_LIGACAO, Campo, ErroGeral } from '../componentes/formulario.jsx';
+import SeparadoresSocios from '../componentes/SeparadoresSocios.jsx';
 import { SemAcesso } from './Eventos.jsx';
 
 const FOCO = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde';
@@ -93,22 +94,16 @@ export default function Socios() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold sm:text-3xl">{item.rotulo}</h1>
         {direcao && (
-          <div className="flex flex-wrap gap-2">
-            <Link
-              to="/quotas"
-              className={`inline-flex h-11 items-center rounded-full border border-black/15 px-6 text-sm font-semibold ${FOCO}`}
-            >
-              Quotas
-            </Link>
-            <Link
-              to="/socios/novo"
-              className={`inline-flex h-11 items-center rounded-full bg-texto px-6 text-sm font-semibold text-white ${FOCO}`}
-            >
-              Novo sócio
-            </Link>
-          </div>
+          <Link
+            to="/socios/novo"
+            className={`inline-flex h-11 items-center rounded-full bg-texto px-6 text-sm font-semibold text-white ${FOCO}`}
+          >
+            Novo sócio
+          </Link>
         )}
       </div>
+
+      {direcao && <SeparadoresSocios />}
 
       <form
         role="search"
