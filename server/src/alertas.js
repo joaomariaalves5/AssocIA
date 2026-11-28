@@ -1,4 +1,4 @@
-import { montarEmailAlerta, montarEmailAlertaDocumento, montarEmailAlertaPrazoManual } from './email.js';
+import { montarEmailAlerta, montarEmailAlertaDocumento, montarEmailAlertaPrazoManual, enderecoPermitido } from './email.js';
 
 export const ANTECEDENCIAS = [30, 15, 7];
 const PERFIS_DESTINO = ['direcao', 'colaborador'];
@@ -26,6 +26,11 @@ export function hojeLisboa() {
  */
 async function enviarReservando({ supabase, enviarEmail, resumo, tabela, colunaItem, itemId, chaveExtra = {}, associacaoId, antecedencia, destinos, montar, registarErro }) {
   for (const m of destinos) {
+    // Endereços de domínios reservados (dados de exemplo): nem reserva nem envio, e não é falha.
+    if (!enderecoPermitido(m.utilizador.email)) {
+      resumo.ignorados++;
+      continue;
+    }
     const chave = { [colunaItem]: itemId, utilizador_id: m.utilizador_id, antecedencia_dias: antecedencia, ...chaveExtra };
     const reserva = await supabase
       .from(tabela)

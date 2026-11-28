@@ -9,6 +9,7 @@
     "test": "npm test --workspaces",
     "alertas": "npm run alertas -w server",
     "seed:checklists": "node --env-file-if-exists=.env server/scripts/seed-checklists.js",
+    "seed:remoto": "node server/scripts/seed-remoto.js",
     "lint": "eslint .",
     "build": "npm run build --workspaces --if-present"
   },

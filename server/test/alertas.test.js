@@ -5,10 +5,10 @@ const A = '44444444-4444-4444-8444-4444444444a1';
 const B = '44444444-4444-4444-8444-4444444444b2';
 const uid = (n) => `11111111-1111-4111-8111-1111111111${String(n).padStart(2, '0')}`;
 const U = {
-  ines: { id: uid(1), email: 'ines@exemplo.pt', nome: 'Inês Martins' }, // direção A
-  marta: { id: uid(2), email: 'marta@exemplo.pt', nome: 'Marta Sousa' }, // colaborador A
-  mesa: { id: uid(3), email: 'mesa@exemplo.pt', nome: 'Rui Mesa' }, // mesa AG A
-  carla: { id: uid(4), email: 'carla@exemplo.pt', nome: 'Carla Ribeiro' }, // direção B
+  ines: { id: uid(1), email: 'ines@ficticio.pt', nome: 'Inês Martins' }, // direção A
+  marta: { id: uid(2), email: 'marta@ficticio.pt', nome: 'Marta Sousa' }, // colaborador A
+  mesa: { id: uid(3), email: 'mesa@ficticio.pt', nome: 'Rui Mesa' }, // mesa AG A
+  carla: { id: uid(4), email: 'carla@ficticio.pt', nome: 'Carla Ribeiro' }, // direção B
 };
 const EV_A = '77777777-7777-4777-8777-777777777701';
 const EV_B = '77777777-7777-4777-8777-777777777702';
@@ -235,6 +235,22 @@ describe('alertas por email', () => {
     expect(log).toHaveBeenCalledTimes(1);
     expect(log.mock.calls[0][0]).not.toContain('@');
     log.mockRestore();
+  });
+
+  it('destinatário de domínio reservado é ignorado, sem reserva nem envio', async () => {
+    tabelas.utilizador = tabelas.utilizador.map((u) => ({ ...u, email: u.email.replace('ficticio.pt', 'exemplo.pt') }));
+    tarefa();
+    expect(await correr()).toEqual({ enviados: 0, ignorados: 2, falhas: 0, reservasPorLimpar: 0 });
+    expect(enviarEmail).not.toHaveBeenCalled();
+    expect(tabelas.alerta_enviado).toHaveLength(0);
+  });
+
+  it('com destinatários reservados e permitidos, só os permitidos recebem e ficam registados', async () => {
+    tabelas.utilizador = tabelas.utilizador.map((u) => (u.id === U.ines.id ? { ...u, email: 'ines@example.org' } : u));
+    tarefa();
+    expect(await correr()).toEqual({ enviados: 1, ignorados: 1, falhas: 0, reservasPorLimpar: 0 });
+    expect(enviados.map((e) => e.para)).toEqual([U.marta.email]);
+    expect(tabelas.alerta_enviado.map((a) => a.utilizador_id)).toEqual([U.marta.id]);
   });
 });
 

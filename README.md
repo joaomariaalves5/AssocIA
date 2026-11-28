@@ -63,3 +63,9 @@ Ordem, por esta ordem:
 2. `npm run seed:checklists`: gera a checklist da festa de 31 out (10 tarefas, 5 entidades) com o motor de licenciamento. É idempotente e precisa de `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no `.env`.
 
 O passo 2 existe porque as tarefas dependem do motor JS e não se podem gerar em SQL. Sem ele, a festa aparece "0 de 0 tratadas".
+
+## Dados de exemplo no Supabase remoto
+Nunca correr a `seed.sql` diretamente no remoto: a password que lá está é pública no repositório. Em vez disso:
+1. `npm run seed:remoto`: pede a ligação à base de dados (painel do Supabase, botão "Connect", "Session pooler", com a password da base de dados no lugar indicado) e uma password nova para as contas de exemplo, com 12 caracteres ou mais. Nada fica gravado. As migrations têm de estar aplicadas.
+2. Com o `.env` a apontar para o remoto, `npm run seed:checklists`.
+3. Carregar a ata no Storage (ver `supabase/seed-ficheiros/README.md`).
