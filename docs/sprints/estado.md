@@ -5,7 +5,7 @@ Atualizado: 2026-11-28
 ## Sprint atual
 Sprint 4 (27 nov a 10 dez 2026): entrega de 10 dez, só com as funcionalidades do cronograma e o resto escondido por um modo de entrega. Detalhe em `docs/sprints/sprint-4.md`.
 Sprints 1, 2 e 3 concluídos (`sprint-1.md`, `sprint-2.md`, `sprint-3.md`).
-Próximo passo: `/desenvolver AS-26`. Por fazer pelo João: segredos da tarefa de alertas no GitHub (as execuções de 23 a 27 nov falharam por falta de `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `URL_CLIENTE`); pôr `MODO_ENTREGA=true` no `.env` e criar a variável de repositório `MODO_ENTREGA=true` no GitHub. A verificação da AS-21 no browser não foi feita (fica para o ensaio, AS-27). A verificação da AS-23 no browser e no telemóvel também não foi feita (fica para o ensaio, AS-27). A verificação da AS-24 no browser e no telemóvel também não foi feita (fica para o ensaio, AS-27).
+Próximo passo: `/desenvolver AS-27`. Por fazer pelo João: segredos da tarefa de alertas no GitHub (as execuções de 23 a 27 nov falharam por falta de `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` e `URL_CLIENTE`); pôr `MODO_ENTREGA=true` no `.env` e criar a variável de repositório `MODO_ENTREGA=true` no GitHub. A verificação da AS-21 no browser não foi feita (fica para o ensaio, AS-27). A verificação da AS-23 no browser e no telemóvel também não foi feita (fica para o ensaio, AS-27). A verificação da AS-24 no browser e no telemóvel também não foi feita (fica para o ensaio, AS-27).
 
 Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcionalidades principais e os alertas. Stripe, convocatórias, burocracias, câmara, administração e telemóvel ficam para fev–mai 2027. De 26 nov a 11 dez fica uma reserva para acabamentos e para ensaiar a demonstração. A quota cobra-se por mandato (ver `sprint-3.md`). Alterado a 27 nov: as convocatórias (só pré-visualização) e os prazos inseridos à mão entram na apresentação de 10 dez (ver `sprint-4.md`).
 
@@ -37,7 +37,7 @@ Decidido no planeamento: sprints de 2 semanas. Até 11 dez entram as 3 funcional
 | AS-23 | Calendário: criar, editar e apagar prazos (B4) | 4 | Feito (2026-11-27) |
 | AS-24 | Painel de próximos prazos (B1, B2, B3) | 4 | Feito (2026-11-27) |
 | AS-25 | Convocatórias da AG (servidor) | 4 | Feito (2026-11-28) |
-| AS-26 | Convocatórias (B12) | 4 | Por fazer |
+| AS-26 | Convocatórias (B12) | 4 | Feito (2026-11-28) |
 | AS-27 | Integração e ensaio | 4 | Por fazer |
 
 AS-13: critério "PDF com texto" parcial; a recusa de PDF digitalizado ficou resolvida na AS-14 (ver abaixo).
@@ -65,6 +65,8 @@ AS-22 (27 nov 2026): prazos inseridos à mão, só servidor. Tabelas novas `praz
 AS-23 (27 nov 2026): B4 com "Novo prazo" para a Direção e a Mesa da AG (a Mesa só cria na área AG), detalhe com quem criou e com que perfil, editar e apagar com confirmação só para quem tem permissão, erros do servidor no formulário. Corrigido "Documento: null" nos prazos à mão; datas dos prazos limitadas a 2000–2100 no servidor. Testes: 1034 ok (cliente 230, servidor 804), lint e build ok (aviso de chunk > 500 kB). Revisão sem bloqueantes. Não verificado no browser nem no telemóvel (fica para o ensaio, AS-27). Notas não bloqueantes da revisão: (a) falha na leitura de `prazo_manual` trava todos os alertas; (b) numa corrida rara a Mesa recebe 404 em vez de 403 no PATCH; (c) a RLS de `alerta_prazo_manual_enviado` deixa a Mesa ler os ids de quem recebeu alertas da AG; (d) data A para B para A não volta a avisar para A.
 
 AS-25 (28 nov 2026): convocatórias da AG, só servidor. Tabela `convocatoria` (migration `20261127110000`, por aplicar ao Supabase remoto) e rotas GET `/api/convocatorias` e `/:id`, POST, PATCH `/:id` e PUT `/api/convocatorias/antecedencia`. Direção e Mesa da AG criam, editam e consultam; Colaborador recebe 403. Resposta com número de sócios com direito a voto e "enviar até". Antecedência na associação (8 dias por omissão e na seed), inteiro de 1 a 60. Testes: 1217 ok (cliente 254, servidor 963; a contagem do servidor inclui `seed-remoto.test.js`, que não entra nesta história), lint e build ok. Testes das rotas com Supabase simulado; não experimentados contra um Supabase a correr. Por fazer: aplicar a migration ao Supabase remoto antes do ensaio (AS-27).
+
+AS-26 (28 nov 2026): ecrã da convocatória da AG (B12) com formulário, pré-visualização ao vivo, sócios com direito a voto, antecedência dos estatutos editável e lista de convocatórias guardadas. A Direção abre-o no separador "Convocatórias" de Sócios e quotas; a Mesa da AG em "Assembleia Geral". Sem envio por email e sem a frase da reunião "meia hora depois". Critério 1 não foi comparado com o mockup no browser (ver na AS-27). Testes: 1241 ok, lint e build ok; revisão sem bloqueantes. Melhorias anotadas na revisão, não bloqueantes: (1) corrida entre guardar antecedência e guardar convocatória pode deixar "enviar até" errado até recarregar; (2) "enviar até" sem ano e sem aviso de prazo passado; (3) "os sócios da {nome}" errado em nomes masculinos; (4) 404 ao editar não recupera o formulário; (5) acessibilidade: foco ao retirar um ponto e erro da ordem de trabalhos marcado em todos os pontos.
 
 Atualizado pelo `escriba` em cada `/concluir`.
 

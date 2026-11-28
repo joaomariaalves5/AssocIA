@@ -13,6 +13,7 @@ import {
 import { EcraIndisponivel } from './componentes/EcraSimples.jsx';
 import LayoutApp from './componentes/LayoutApp.jsx';
 import Calendario from './paginas/Calendario.jsx';
+import Convocatorias from './paginas/Convocatorias.jsx';
 import CriarConta from './paginas/CriarConta.jsx';
 import AceitarConvite from './paginas/AceitarConvite.jsx';
 import Documentos from './paginas/Documentos.jsx';
@@ -68,7 +69,9 @@ export default function App() {
                 <Route path="/quotas" element={<Quotas />} />
                 <Route path="/socios" element={<Socios />} />
                 <Route path="/socios/novo" element={<SocioFicha modo="novo" />} />
+                <Route path="/socios/convocatorias" element={<Convocatorias origem="socios" />} />
                 <Route path="/socios/:id" element={<SocioFicha />} />
+                <Route path="/ag" element={<Convocatorias origem="ag" />} />
                 <Route path="/:chave" element={<PaginaItem />} />
               </Route>
             </Route>

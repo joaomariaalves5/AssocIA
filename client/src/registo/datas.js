@@ -13,6 +13,28 @@ export function formatarData(iso, { comAno = true } = {}) {
   return comAno ? `${base} ${ano}` : base;
 }
 
+const MESES_EXTENSO = [
+  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
+  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro',
+];
+
+// "2026-11-07" -> "7 de novembro de 2026" (texto corrido de documentos).
+export function formatarDataExtenso(iso) {
+  const partes = PADRAO_DATA.exec(iso ?? '');
+  if (!partes) return '';
+  const [, ano, mes, dia] = partes;
+  const nomeMes = MESES_EXTENSO[Number(mes) - 1];
+  return nomeMes ? `${Number(dia)} de ${nomeMes} de ${ano}` : '';
+}
+
+// Data "AAAA-MM-DD" menos N dias de calendário (em UTC, sem efeitos do fuso).
+export function subtrairDias(iso, dias) {
+  const partes = PADRAO_DATA.exec(iso ?? '');
+  if (!partes) return '';
+  const instante = Date.parse(`${partes[0]}T00:00:00Z`) - Number(dias) * 86_400_000;
+  return Number.isFinite(instante) ? new Date(instante).toISOString().slice(0, 10) : '';
+}
+
 // Soma anos a uma data "YYYY-MM-DD", mantendo dia e mês (29 fev passa a 28 fev em anos não bissextos).
 export function somarAnos(iso, anos) {
   const partes = PADRAO_DATA.exec(iso ?? '');

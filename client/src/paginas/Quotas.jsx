@@ -4,6 +4,7 @@ import { apiFetch, ErroApi, NaoAutorizado } from '../api.js';
 import { usePainel } from '../auth/PainelContext.jsx';
 import Breve from '../componentes/Breve.jsx';
 import { BotaoPrimario, Campo, CLASSE_LIGACAO, ErroGeral, Nota } from '../componentes/formulario.jsx';
+import SeparadoresSocios from '../componentes/SeparadoresSocios.jsx';
 import { formatarData } from '../registo/datas.js';
 import { formatarPreco } from '../registo/planos.js';
 import { SemAcesso } from './Eventos.jsx';
@@ -389,6 +390,7 @@ export default function Quotas() {
         </Link>
       </p>
       <h1 className="mb-6 text-2xl font-bold sm:text-3xl">Quotas</h1>
+      <SeparadoresSocios />
 
       {estado.fase === 'a_carregar' && (
         <p role="status" className="text-cinza">
