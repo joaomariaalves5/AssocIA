@@ -18,7 +18,7 @@ Apresentação a 10 dez 2026, no portátil, com `npm run dev`, `MODO_ENTREGA=tru
 |---|---|---|---|
 | 1 | Inês (Direção) | Entrar | Painel da Direção; Documentos, Tesouraria, Burocracias, Assistente e Definições com "breve" |
 | 2 | Inês | Utilizadores e perfis: convidar o email escolhido como Mesa da AG | "Convite enviado para …" |
-| 3 | Pessoa convidada (janela privada) | Abrir o link do email, "Criar conta", manter "Associação", aceitar o convite | Painel da Mesa da AG |
+| 3 | Pessoa convidada (janela privada) | Abrir o link do email, preencher nome, password e termos, "Criar conta e aceitar convite" | Painel da Mesa da AG |
 | 4 | Inês | Eventos e licenças, "Novo evento": festa ou baile com música, Mercado Municipal do Sardoal, Sardoal, 30 jan 2027 22:00 a 31 jan 2027 04:00, 300 pessoas, música gravada, venda de bebidas e espaço municipal | Checklist com 10 tarefas e prazo a 15 jan |
 | 5 | Inês | Abrir a checklist e marcar a licença especial de ruído como tratada | "Tratada por Inês Martins (Direção)" e "1 de 10 tratadas" |
 | 6 | Pessoa convidada (Mesa) | Calendário, "Novo prazo": área AG, 17 dez 2026 (7 dias depois de 10 dez) | Prazo no calendário, "Urgente · em 7 dias" |
@@ -63,6 +63,6 @@ Corrigido na AS-27:
 - Em B12, no telemóvel, o botão "Retirar" saía do cartão.
 
 Por fazer, não bloqueante:
-- "Criar conta" a partir de um convite mostra a escolha de tipo de conta e "A seguir: associação, plano e equipa", que não se aplicam a quem foi convidado.
+- (Resolvido a 9 dez) O convite tem agora o seu próprio formulário de conta no ecrã A9, com o email fixo e sem os passos do registo de associação.
 
 Por experimentar: envio real de email (convite e alerta) e o guião contra o Supabase remoto.

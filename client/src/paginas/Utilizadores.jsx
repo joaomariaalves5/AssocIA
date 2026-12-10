@@ -7,7 +7,7 @@ import { ESTADOS_CONVITE, PERFIS_CONVITE, rotuloDoPerfil } from '../navegacao/co
 import { formatarData } from '../registo/datas.js';
 
 const FOCO = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde';
-const SEM_PERMISSAO = 'Só a administradora da conta ou a Direção pode gerir utilizadores e convites.';
+const SEM_PERMISSAO = 'Só quem administra a conta (e tem o perfil Direção) pode gerir utilizadores e convites.';
 
 function mensagemDe(erro) {
   if (erro instanceof ErroApi) {

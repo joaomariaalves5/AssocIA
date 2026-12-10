@@ -1,17 +1,22 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { apiFetch, definirAssociacaoAtiva, ErroApi, NaoAutorizado } from '../api.js';
 import { useAuth } from '../auth/AuthContext.jsx';
 import { guardarDestino, limparDestino } from '../auth/destino.js';
-import { SERVICO_INDISPONIVEL } from '../auth/mensagens.js';
+import {
+  SERVICO_INDISPONIVEL,
+  TAMANHO_MINIMO_PASSWORD,
+  TERMOS_POR_ACEITAR,
+  mensagemDeErro,
+  validarObrigatorio,
+  validarPassword,
+} from '../auth/mensagens.js';
+import { supabase } from '../supabase.js';
 import { usePerfil } from '../auth/PerfilContext.jsx';
 import LayoutAuth from '../componentes/LayoutAuth.jsx';
-import { BotaoPrimario, BotaoSecundario, CLASSE_LIGACAO, ErroGeral } from '../componentes/formulario.jsx';
+import { BotaoPrimario, BotaoSecundario, CLASSE_LIGACAO, Campo, ErroGeral, Nota } from '../componentes/formulario.jsx';
 import { rotuloDoPerfil } from '../navegacao/convites.js';
 import { formatarData } from '../registo/datas.js';
-
-const BOTAO_LIGACAO =
-  'flex h-13 w-full items-center justify-center rounded-full font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-verde';
 
 const AVISO_ESTADO = {
   expirado: 'Este convite expirou. Peça à Direção da associação que envie um novo convite.',
@@ -30,6 +35,16 @@ export default function AceitarConvite() {
   const [erro, setErro] = useState('');
   const [erroEmail, setErroEmail] = useState(false);
   const [aAceitar, setAAceitar] = useState(false);
+  const [nome, setNome] = useState('');
+  const [password, setPassword] = useState('');
+  const [aceitaTermos, setAceitaTermos] = useState(false);
+  const [errosConta, setErrosConta] = useState({});
+  const [erroConta, setErroConta] = useState('');
+  const [aCriarConta, setACriarConta] = useState(false);
+  const [porConfirmar, setPorConfirmar] = useState(false);
+  // Depois de criar a conta, aceita o convite sozinho assim que a sessão aparecer.
+  const aceitarAoEntrar = useRef(false);
+  const aceitarRef = useRef(null);
 
   const carregar = useCallback(async () => {
     setEstado('a_carregar');
@@ -87,6 +102,52 @@ export default function AceitarConvite() {
       }
     } finally {
       setAAceitar(false);
+    }
+  }
+
+  aceitarRef.current = aceitar;
+  useEffect(() => {
+    if (aceitarAoEntrar.current && sessao && convite?.estado === 'pendente') {
+      aceitarAoEntrar.current = false;
+      aceitarRef.current?.();
+    }
+  }, [sessao, convite]);
+
+  // Cria a conta de quem foi convidado, com o email do convite, sem passar pelo registo de associação.
+  async function criarConta(evento) {
+    evento.preventDefault();
+    setErroConta('');
+    const novos = {
+      nome: validarObrigatorio(nome),
+      password: validarPassword(password),
+      termos: aceitaTermos ? '' : TERMOS_POR_ACEITAR,
+    };
+    setErrosConta(novos);
+    if (Object.values(novos).some(Boolean)) return;
+    if (!supabase) {
+      setErroConta(SERVICO_INDISPONIVEL);
+      return;
+    }
+    setACriarConta(true);
+    aceitarAoEntrar.current = true;
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: convite.email,
+        password,
+        options: { data: { nome: nome.trim(), aceitou_termos_em: new Date().toISOString() } },
+      });
+      if (error) {
+        aceitarAoEntrar.current = false;
+        setErroConta(mensagemDeErro(error));
+      } else if (data && !data.session) {
+        aceitarAoEntrar.current = false;
+        setPorConfirmar(true);
+      }
+    } catch (e) {
+      aceitarAoEntrar.current = false;
+      setErroConta(mensagemDeErro(e));
+    } finally {
+      setACriarConta(false);
     }
   }
 
@@ -177,22 +238,73 @@ export default function AceitarConvite() {
               )}
             </>
           )}
-          {utilizavel && !sessao && (
+          {utilizavel && !sessao && porConfirmar && (
+            <Nota titulo="Confirme o seu email">
+              Enviámos uma mensagem para {convite.email}. Depois de confirmar, volte a abrir o link do
+              convite e carregue em Entrar.
+            </Nota>
+          )}
+          {utilizavel && !sessao && !porConfirmar && (
             <>
-              <Link
-                to={`/criar-conta${emailConvite}`}
-                onClick={guardar}
-                className={`${BOTAO_LIGACAO} bg-texto text-white`}
-              >
-                Criar conta
-              </Link>
-              <Link
-                to={`/entrar${emailConvite}`}
-                onClick={guardar}
-                className={`${BOTAO_LIGACAO} border border-black/15 bg-white`}
-              >
-                Entrar
-              </Link>
+              <form onSubmit={criarConta} noValidate className="space-y-5">
+                <p className="text-sm font-semibold">Crie a sua conta para aceitar o convite</p>
+                <Campo
+                  etiqueta="O seu nome"
+                  type="text"
+                  autoComplete="name"
+                  value={nome}
+                  onChange={(e) => setNome(e.target.value)}
+                  erro={errosConta.nome}
+                />
+                <Campo
+                  etiqueta="Email"
+                  type="email"
+                  value={convite.email}
+                  readOnly
+                  dica="É o email para onde foi enviado o convite."
+                />
+                <Campo
+                  etiqueta="Password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  erro={errosConta.password}
+                  dica={`Pelo menos ${TAMANHO_MINIMO_PASSWORD} caracteres`}
+                />
+                <div>
+                  <div className="flex items-start gap-3 text-sm">
+                    <input
+                      id="aceita-termos-convite"
+                      type="checkbox"
+                      checked={aceitaTermos}
+                      onChange={(e) => setAceitaTermos(e.target.checked)}
+                      aria-invalid={errosConta.termos ? 'true' : undefined}
+                      aria-describedby={errosConta.termos ? 'erro-termos-convite' : undefined}
+                      className="mt-0.5 h-5 w-5 shrink-0 accent-verde"
+                    />
+                    <label htmlFor="aceita-termos-convite">
+                      Aceito os <strong>Termos de utilização</strong> e a{' '}
+                      <strong>Política de privacidade</strong>
+                    </label>
+                  </div>
+                  {errosConta.termos && (
+                    <p id="erro-termos-convite" role="alert" className="mt-1.5 text-sm text-perigo">
+                      {errosConta.termos}
+                    </p>
+                  )}
+                </div>
+                <ErroGeral mensagem={erroConta} />
+                <BotaoPrimario disabled={aCriarConta}>
+                  {aCriarConta ? 'A criar conta…' : 'Criar conta e aceitar convite'}
+                </BotaoPrimario>
+              </form>
+              <p className="text-center text-sm text-cinza">
+                Já tem conta?{' '}
+                <Link to={`/entrar${emailConvite}`} onClick={guardar} className={CLASSE_LIGACAO}>
+                  Entrar
+                </Link>
+              </p>
             </>
           )}
           {sessao && !utilizavel && (
