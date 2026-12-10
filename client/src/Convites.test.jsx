@@ -229,7 +229,7 @@ describe('B14 Utilizadores e perfis', () => {
   it('403 ao carregar mostra mensagem clara', async () => {
     simular({ 'GET /api/membros': () => erro(403, 'sem_permissao', 'Sem permissão.') });
     await abrir('/utilizadores');
-    expect(await screen.findByRole('alert')).toHaveTextContent(/administradora da conta ou a Direção/);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Só quem administra a conta/);
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
   });
 
@@ -243,7 +243,7 @@ describe('B14 Utilizadores e perfis', () => {
 });
 
 describe('A9 Aceitar convite', () => {
-  it('sem sessão mostra o convite e os botões Criar conta e Entrar', async () => {
+  it('sem sessão mostra o convite e um formulário de conta já com o email do convite', async () => {
     simular({ 'GET /api/convites/tok': () => resp(CONVITE_PUBLICO) });
     await abrir('/convite/tok');
     expect(
@@ -252,11 +252,56 @@ describe('A9 Aceitar convite', () => {
     expect(screen.getByText(/Inês Martins convidou-o/)).toBeInTheDocument();
     expect(screen.getByText('Mesa da AG')).toBeInTheDocument();
     expect(screen.getByText('20 nov 2026')).toBeInTheDocument();
-    const criar = screen.getByRole('link', { name: 'Criar conta' });
-    expect(criar).toHaveAttribute('href', '/criar-conta?email=pedro.nunes%40exemplo.pt');
-    await userEvent.click(criar);
-    expect(sessionStorage.getItem('associa.destino')).toBe('/convite/tok');
-    expect(await screen.findByLabelText('Email')).toHaveValue('pedro.nunes@exemplo.pt');
+    const email = screen.getByLabelText('Email');
+    expect(email).toHaveValue('pedro.nunes@exemplo.pt');
+    expect(email).toHaveAttribute('readonly');
+    expect(screen.getByRole('button', { name: 'Criar conta e aceitar convite' })).toBeInTheDocument();
+    // Sem escolha do tipo de conta nem passos de registo da associação.
+    expect(screen.queryByText(/Que tipo de conta/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/associação, plano e equipa/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Criar conta' })).not.toBeInTheDocument();
+  });
+
+  it('cria a conta com o email do convite e aceita o convite sozinho', async () => {
+    const mock = simular({
+      'GET /api/convites/tok': () => resp(CONVITE_PUBLICO),
+      'POST /api/convites/tok/aceitar': () => resp({ associacao: ASSOCIACAO, perfis: ['direcao'] }),
+    });
+    auth.signUp.mockImplementation(async () => {
+      estado.sessao = SESSAO;
+      estado.ouvinte?.('SIGNED_IN', SESSAO);
+      return { data: { session: SESSAO }, error: null };
+    });
+    await abrir('/convite/tok');
+    await userEvent.type(await screen.findByLabelText('O seu nome'), 'Pedro Nunes');
+    await userEvent.type(screen.getByLabelText('Password'), 'password-ficticia');
+    await userEvent.click(screen.getByLabelText(/Aceito os/));
+    await userEvent.click(screen.getByRole('button', { name: 'Criar conta e aceitar convite' }));
+    expect(await screen.findByRole('heading', { name: 'Painel da Direção' })).toBeInTheDocument();
+    expect(auth.signUp).toHaveBeenCalledWith(
+      expect.objectContaining({ email: 'pedro.nunes@exemplo.pt', password: 'password-ficticia' }),
+    );
+    expect(mock.mock.calls.some(([u, o]) => u === '/api/convites/tok/aceitar' && o.method === 'POST')).toBe(true);
+  });
+
+  it('valida nome, password e termos antes de criar a conta', async () => {
+    simular({ 'GET /api/convites/tok': () => resp(CONVITE_PUBLICO) });
+    await abrir('/convite/tok');
+    await userEvent.click(await screen.findByRole('button', { name: 'Criar conta e aceitar convite' }));
+    expect((await screen.findAllByRole('alert')).length).toBeGreaterThanOrEqual(3);
+    expect(auth.signUp).not.toHaveBeenCalled();
+  });
+
+  it('se for preciso confirmar o email, avisa e não tenta aceitar', async () => {
+    const mock = simular({ 'GET /api/convites/tok': () => resp(CONVITE_PUBLICO) });
+    auth.signUp.mockResolvedValue({ data: { session: null }, error: null });
+    await abrir('/convite/tok');
+    await userEvent.type(await screen.findByLabelText('O seu nome'), 'Pedro Nunes');
+    await userEvent.type(screen.getByLabelText('Password'), 'password-ficticia');
+    await userEvent.click(screen.getByLabelText(/Aceito os/));
+    await userEvent.click(screen.getByRole('button', { name: 'Criar conta e aceitar convite' }));
+    expect(await screen.findByText('Confirme o seu email')).toBeInTheDocument();
+    expect(mock.mock.calls.some(([u]) => String(u).endsWith('/aceitar'))).toBe(false);
   });
 
   it('sem sessão, Entrar volta ao convite depois de entrar', async () => {

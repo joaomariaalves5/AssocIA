@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { createHash, randomBytes } from 'node:crypto';
 import { exigirMembro, exigirAdminConta } from './permissoes.js';
 import { montarEmailConvite } from './email.js';
+import { descreverErro } from './diagnostico.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TOKEN = /^[A-Za-z0-9_-]{32,128}$/;
@@ -218,8 +219,9 @@ export function criarRotasConvites(supabase, { enviarEmail, urlCliente } = {}) {
             link,
           }),
         });
-      } catch {
-        // Sem email o convite não serve: cancela-o para não ocupar vaga. Não regista token nem erro detalhado.
+      } catch (falha) {
+        // Sem email o convite não serve: cancela-o para não ocupar vaga. O registo traz só a causa, sem token, chave nem email.
+        console.error(`Convite: o email não foi enviado: ${descreverErro(falha)}`);
         await supabase
           .from('convite')
           .update({ estado: 'cancelado' })
